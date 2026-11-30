@@ -121,9 +121,10 @@ def main(page: ft.Page):
                     page.update()
                     mostrar_snack("Esa referencia ya fue reportada anteriormente", COLOR_ROJO)
                     return
+                page.pop_dialog()
+                page.update()
                 registrar_pago_en_revision(datos["codigo"], dd_cuenta.value, monto_val, ref_txt, tf_fecha.value)
                 recargar_datos()
-                page.pop_dialog()
                 page.update()
                 mostrar_snack("Pago enviado a la nube en revision!", COLOR_VERDE)
                 nav_bar.selected_index = 1
