@@ -328,7 +328,7 @@ def generar_pdf_bytes(condominio, rif, codigo, propietario, recibo, fecha, ref, 
     pdf.set_x(14)
     pdf.set_font("Helvetica", "", 8.5)
     pdf.set_text_color(60, 60, 60)
-    pdf.cell(0, 5, f"Administracion / Contacto: {datos.get('tel_pm', '')}   |   Descargado el: {emision}", ln=True)
+    pdf.cell(0, 5, f"Administracion / Contacto: {'Administracion del Condominio'}   |   Descargado el: {emision}", ln=True)
     pdf.set_x(14)
     pdf.set_font("Helvetica", "I", 8)
     pdf.set_text_color(95, 95, 95)
