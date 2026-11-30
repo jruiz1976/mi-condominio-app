@@ -99,12 +99,17 @@ def main(page: ft.Page):
             tf_monto = ft.TextField(label="Monto Pagado", prefix_icon=ft.Icons.ATTACH_MONEY, keyboard_type=ft.KeyboardType.NUMBER)
             tf_ref = ft.TextField(label="Nro. de Referencia", prefix_icon=ft.Icons.RECEIPT_LONG)
             tf_fecha = ft.TextField(label="Fecha del Pago", value=datetime.now().strftime("%d/%m/%Y"), prefix_icon=ft.Icons.CALENDAR_TODAY)
+            estado_envio = {"ocupado": False}
             def enviar_pago(ev):
+                if estado_envio["ocupado"]:
+                    return
+                estado_envio["ocupado"] = True
                 ev.control.disabled = True
                 page.update()
                 monto_txt = (tf_monto.value or "").strip().replace(",", ".")
                 ref_txt = (tf_ref.value or "").strip()
                 if not monto_txt or not ref_txt:
+                    estado_envio["ocupado"] = False
                     ev.control.disabled = False
                     page.update()
                     mostrar_snack("Completa el monto y la referencia", COLOR_ROJO)
@@ -112,11 +117,13 @@ def main(page: ft.Page):
                 try:
                     monto_val = float(monto_txt)
                 except ValueError:
+                    estado_envio["ocupado"] = False
                     ev.control.disabled = False
                     page.update()
                     mostrar_snack("Monto invalido", COLOR_ROJO)
                     return
                 if any(str(x.get("ref", "")).strip() == ref_txt for x in datos.get("pagos", [])):
+                    estado_envio["ocupado"] = False
                     ev.control.disabled = False
                     page.update()
                     mostrar_snack("Esa referencia ya fue reportada anteriormente", COLOR_ROJO)
