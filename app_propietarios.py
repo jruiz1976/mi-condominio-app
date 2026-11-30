@@ -1,5 +1,4 @@
 import urllib.parse
-from fastapi.responses import Response
 import base64
 import flet as ft
 import json, urllib.request, urllib.parse
@@ -176,18 +175,24 @@ def main(page: ft.Page):
             page.update()
         def ver_comprobante(pago):
             datos = estado_sesion["datos"]
-            params = urllib.parse.urlencode({
-                "condominio": datos.get("condominio", "CONDOMINIO"),
-                "rif": datos.get("rif", ""),
-                "codigo": datos.get("codigo", ""),
-                "propietario": datos.get("propietario", ""),
-                "recibo": pago.get("recibo", "-"),
-                "fecha": pago.get("fecha", "-"),
-                "ref": pago.get("ref", "S/R"),
-                "monto": pago.get("monto", ""),
-                "estado": pago.get("estado", "Aprobado")
-            })
-            url_pdf = f"/api/recibo.pdf?{params}"
+            os.makedirs("assets", exist_ok=True)
+            safe_ref = "".join(c for c in str(pago.get("ref", "0")) if c.isalnum()) or "0"
+            fname = f"Recibo_{datos.get('codigo', 'INM')}_{safe_ref}.pdf"
+            fpath = os.path.join("assets", fname)
+            pdf_bytes = generar_pdf_bytes(
+                datos.get("condominio", "CONDOMINIO"),
+                datos.get("rif", ""),
+                datos.get("codigo", ""),
+                datos.get("propietario", ""),
+                pago.get("recibo", "-"),
+                pago.get("fecha", "-"),
+                pago.get("ref", "S/R"),
+                pago.get("monto", ""),
+                pago.get("estado", "Aprobado")
+            )
+            with open(fpath, "wb") as fp:
+                fp.write(pdf_bytes)
+            url_pdf = f"/{fname}"
             dlg_rec = ft.AlertDialog(
                 modal=True,
                 bgcolor="white",
@@ -297,29 +302,5 @@ def generar_pdf_bytes(condominio, rif, codigo, propietario, recibo, fecha, ref, 
     return bytes(raw_out) if isinstance(raw_out, (bytes, bytearray)) else raw_out.encode("latin-1")
 
 if __name__ == "__main__":
-    import uvicorn
-    import flet.fastapi as flet_fastapi
-
-    app = flet_fastapi.app(main)
-
-    @app.get("/api/recibo.pdf")
-    def descargar_recibo_endpoint(
-        condominio: str = "CONDOMINIO",
-        rif: str = "",
-        codigo: str = "",
-        propietario: str = "",
-        recibo: str = "-",
-        fecha: str = "-",
-        ref: str = "S/R",
-        monto: str = "",
-        estado: str = "Aprobado"
-    ):
-        pdf_bytes = generar_pdf_bytes(condominio, rif, codigo, propietario, recibo, fecha, ref, monto, estado)
-        nombre = f"Recibo_{codigo}_{recibo}.pdf".replace(" ", "_")
-        return Response(
-            content=pdf_bytes,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="{nombre}"'}
-        )
-
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8550)))
+    os.makedirs("assets", exist_ok=True)
+    ft.run(main, view=ft.AppView.WEB_BROWSER, port=int(os.environ.get("PORT", 8550)), host="0.0.0.0", assets_dir="assets")
