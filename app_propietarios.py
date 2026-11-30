@@ -1,3 +1,4 @@
+import base64
 import flet as ft
 import json, urllib.request, urllib.parse
 from datetime import datetime
@@ -198,7 +199,7 @@ def main(page: ft.Page):
                 items.append(ft.Text("No hay gastos cargados este mes.", color="#666666"))
             else:
                 for g in datos["gastos"]:
-                    items.append(ft.Container(bgcolor="white", padding=14, border_radius=12, shadow=ft.BoxShadow(blur_radius=4, color="#10000000"), on_click=(lambda _, pg=p: ver_comprobante(pg)) if es_aprobado else None, content=ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Column(expand=True, spacing=2, controls=[ft.Text(g["cat"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_PRIMARIO), ft.Text(g["desc"], size=12, color="#444444"), ft.Text(g["fecha"], size=11, color="#888888")]), ft.Text(g["monto"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_ROJO)])))
+                    items.append(ft.Container(bgcolor="white", padding=14, border_radius=12, shadow=ft.BoxShadow(blur_radius=4, color="#10000000"), content=ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Column(expand=True, spacing=2, controls=[ft.Text(g["cat"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_PRIMARIO), ft.Text(g["desc"], size=12, color="#444444"), ft.Text(g["fecha"], size=11, color="#888888")]), ft.Text(g["monto"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_ROJO)])))
             cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=10, controls=items)
             page.update()
         def render_avisos():
@@ -232,10 +233,6 @@ import os
 from fpdf import FPDF
 
 def generar_pdf_recibo(datos, pago):
-    os.makedirs("assets/recibos", exist_ok=True)
-    safe_ref = "".join(c for c in str(pago.get("ref", "0")) if c.isalnum()) or "0"
-    fname = f"Recibo_{datos['codigo']}_{safe_ref}.pdf"
-    fpath = os.path.join("assets", "recibos", fname)
     pdf = FPDF()
     pdf.add_page()
     pdf.set_fill_color(26, 35, 126)
@@ -264,8 +261,10 @@ def generar_pdf_recibo(datos, pago):
     pdf.set_font("Helvetica", "I", 9)
     pdf.set_text_color(120, 120, 120)
     pdf.cell(0, 6, "Documento generado digitalmente desde el Portal de Propietarios.", ln=True, align="C")
-    pdf.output(fpath)
-    return f"/recibos/{fname}"
+    raw_out = pdf.output()
+    pdf_bytes = bytes(raw_out) if isinstance(raw_out, (bytes, bytearray)) else raw_out.encode("latin-1")
+    b64_str = base64.b64encode(pdf_bytes).decode("utf-8")
+    return f"data:application/pdf;base64,{b64_str}"
 
 if __name__ == "__main__":
     ft.run(main, view=ft.AppView.WEB_BROWSER, port=int(os.environ.get("PORT", 8550)), host="0.0.0.0", assets_dir="assets")
