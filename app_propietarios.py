@@ -190,7 +190,11 @@ def main(page: ft.Page):
         async def copiar_datos_banco(e):
             datos = estado_sesion["datos"]
             try:
-                await ft.Clipboard().set(f"RIF: {datos['rif']} | {datos['banco_pm']} | Tel: {datos['tel_pm']}")
+                bco_cod = "".join(ch for ch in str(datos.get("banco_pm", "0102")) if ch.isdigit())[:4] or datos.get("banco_pm", "")
+                rif_limpio = str(datos.get("rif", "")).replace("-", "").strip().upper()
+                tel_limpio = "".join(ch for ch in str(datos.get("tel_pm", "")) if ch.isdigit())
+                texto_pm = f"{bco_cod}\n{rif_limpio}\n{tel_limpio}"
+                await ft.Clipboard().set(texto_pm)
                 mostrar_snack("Datos copiados al portapapeles!", COLOR_PRIMARIO)
             except Exception:
                 mostrar_snack(f"RIF: {datos['rif']} | {datos['tel_pm']}", COLOR_PRIMARIO)
