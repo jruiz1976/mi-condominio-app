@@ -24,12 +24,7 @@ def supa_request(endpoint, method="GET", data=None):
         except Exception:
             return []
 
-def if any(str(x.get("ref", "")).strip() == ref_txt for x in datos.get("pagos", [])):
-                    ev.control.disabled = False
-                    page.update()
-                    mostrar_snack("Esa referencia ya fue reportada anteriormente", COLOR_ROJO)
-                    return
-                registrar_pago_en_revision(inmueble, cuenta, monto, referencia, fecha):
+def registrar_pago_en_revision(inmueble, cuenta, monto, referencia, fecha):
     supa_request("pagos_reportados_nube", "POST", {"fecha": fecha, "inmueble": inmueble.upper(), "cuenta": cuenta, "monto": float(monto), "referencia": referencia, "estado": "En Revision"})
 
 def obtener_datos_inmueble(codigo_inmueble):
