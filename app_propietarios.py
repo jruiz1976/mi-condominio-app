@@ -3,6 +3,7 @@ import base64
 import flet as ft
 import json, urllib.request, urllib.parse
 from datetime import datetime
+from fpdf import FPDF
 
 SUPABASE_URL = "https://atlyxdywhmrvlaihjyfj.supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bHl4ZHl3aG1ydmxhaWhqeWZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTYxNzMsImV4cCI6MjExMTU3MjE3M30.680mx_Ki-3SkQfIr389V8PGO7-N1wHI7UivzV_leS2k"
@@ -26,28 +27,39 @@ def supa_request(endpoint, method="GET", data=None):
         except Exception:
             return []
 
-def registrar_pago_en_revision(inmueble, cuenta, monto, referencia, fecha):
-    supa_request("pagos_reportados_nube", "POST", {"fecha": fecha, "inmueble": inmueble.upper(), "cuenta": cuenta, "monto": float(monto), "referencia": referencia, "estado": "En Revision"})
+def listar_condominios():
+    rows = supa_request("inmuebles_nube?select=rif,condominio", "GET")
+    unicos = {}
+    for r in rows:
+        rf = (r.get("rif") or "").strip().upper()
+        nm = (r.get("condominio") or "Condominio").strip()
+        if rf and rf not in unicos:
+            unicos[rf] = nm
+    return sorted(unicos.items(), key=lambda x: x[1])
 
-def obtener_datos_inmueble(codigo_inmueble):
+def registrar_pago_en_revision(rif, inmueble, cuenta, monto, referencia, fecha):
+    supa_request("pagos_reportados_nube", "POST", {"rif": rif.upper(), "fecha": fecha, "inmueble": inmueble.upper(), "cuenta": cuenta, "monto": float(monto), "referencia": referencia, "estado": "En Revision"})
+
+def obtener_datos_inmueble(rif_condo, codigo_inmueble):
+    rif_q = urllib.parse.quote(rif_condo.strip().upper())
     cod_q = urllib.parse.quote(codigo_inmueble.strip().upper())
-    res_inm = supa_request(f"inmuebles_nube?codigo=eq.{cod_q}", "GET")
+    res_inm = supa_request(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "GET")
     if not res_inm:
         return {"existe": False}
     inm = res_inm[0]
     cod_real = inm.get("codigo", codigo_inmueble.upper())
     lista_pagos = []
-    rep = supa_request(f"pagos_reportados_nube?inmueble=eq.{cod_q}&order=id.desc", "GET")
+    rep = supa_request(f"pagos_reportados_nube?rif=eq.{rif_q}&inmueble=eq.{cod_q}&order=id.desc", "GET")
     for r in rep:
         simb = "$" if "$" in (r.get("cuenta") or "") else "Bs."
         est = r.get("estado", "En Revision")
         lista_pagos.append({"fecha": r.get("fecha", "-"), "monto": f"{simb} {float(r.get('monto', 0)):,.2f}", "ref": r.get("referencia", "S/R"), "recibo": "Pendiente" if est != "Aprobado" else "OK", "estado": est})
-    movs_ing = supa_request(f"movimientos_nube?inmueble=eq.{cod_q}&tipo=eq.Ingreso&order=id.desc", "GET")
+    movs_ing = supa_request(f"movimientos_nube?rif=eq.{rif_q}&inmueble=eq.{cod_q}&tipo=eq.Ingreso&order=id.desc", "GET")
     for m in movs_ing:
         lista_pagos.append({"fecha": m.get("fecha", "-"), "monto": m.get("monto_txt", "Bs. 0,00"), "ref": m.get("referencia", "S/R"), "recibo": m.get("nro_recibo", "-"), "estado": "Aprobado"})
-    movs_egr = supa_request("movimientos_nube?tipo=eq.Egreso&order=id.desc&limit=15", "GET")
+    movs_egr = supa_request(f"movimientos_nube?rif=eq.{rif_q}&tipo=eq.Egreso&order=id.desc&limit=15", "GET")
     lista_gastos = [{"fecha": g.get("fecha", "-"), "cat": g.get("categoria", "Gasto"), "desc": g.get("descripcion", ""), "monto": g.get("monto_txt", "Bs. 0,00")} for g in movs_egr]
-    avisos_db = supa_request("avisos_nube?order=id.desc&limit=15", "GET")
+    avisos_db = supa_request(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15", "GET")
     lista_avisos = [{"fecha": a.get("fecha", "-"), "titulo": a.get("titulo", ""), "mensaje": a.get("mensaje", ""), "urgente": a.get("urgente", 0)} for a in avisos_db]
     return {"existe": True, "codigo": cod_real, "propietario": inm.get("propietario", "Propietario"), "condominio": inm.get("condominio", "Mi Condominio"), "rif": inm.get("rif", "J-00000000-0"), "banco_pm": inm.get("banco_pm") or "Banco de Venezuela (0102)", "tel_pm": inm.get("tel_pm") or "0414-0000000", "pin": str(inm.get("pin") or "1234"), "tasa": float(inm.get("tasa_bcv", 45.0)), "deuda_usd": float(inm.get("deuda_usd", 0.0)), "deuda_bs": float(inm.get("deuda_bs", 0.0)), "pagos": lista_pagos, "gastos": lista_gastos, "avisos": lista_avisos}
 
@@ -67,15 +79,21 @@ def main(page: ft.Page):
         page.clean()
         page.appbar = None
         page.navigation_bar = None
+        try:
+            condos = listar_condominios() or [("J-00000000-0", "Residencias El Mirador")]
+        except Exception:
+            condos = [("J-00000000-0", "Residencias El Mirador")]
+        dd_condo = ft.Dropdown(label="Selecciona tu Condominio", value=condos[0][0], options=[ft.dropdown.Option(key=rf, text=f"{nm} ({rf})") for rf, nm in condos], bgcolor="white", prefix_icon=ft.Icons.APARTMENT)
         txt_codigo = ft.TextField(label="Codigo de Inmueble (Ej: 24-B)", prefix_icon=ft.Icons.HOME_WORK_OUTLINED, bgcolor="white", capitalization=ft.TextCapitalization.CHARACTERS)
         txt_pin = ft.TextField(label="Clave / PIN de Acceso", prefix_icon=ft.Icons.LOCK_OUTLINE, password=True, can_reveal_password=True, bgcolor="white")
         def entrar_click(e):
+            rif_sel = (dd_condo.value or "").strip()
             cod = (txt_codigo.value or "").strip()
-            if not cod:
-                mostrar_snack("Ingresa el codigo de tu inmueble", COLOR_ROJO)
+            if not rif_sel or not cod:
+                mostrar_snack("Selecciona tu condominio e ingresa el codigo", COLOR_ROJO)
                 return
             try:
-                info = obtener_datos_inmueble(cod)
+                info = obtener_datos_inmueble(rif_sel, cod)
             except Exception as ex:
                 mostrar_snack(f"Error de red: {ex}", COLOR_ROJO)
                 return
@@ -87,14 +105,14 @@ def main(page: ft.Page):
                 return
             estado_sesion["datos"] = info
             vista_principal()
-        contenedor_login = ft.Container(expand=True, padding=25, alignment=ft.Alignment.CENTER, content=ft.Column(horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER, spacing=18, controls=[ft.Container(width=80, height=80, bgcolor=COLOR_PRIMARIO, border_radius=40, alignment=ft.Alignment.CENTER, content=ft.Icon(ft.Icons.APARTMENT, color="white", size=42)), ft.Text("Portal de Propietarios", size=22, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.Text("Conectado en vivo con la Administracion", size=13, color="#666666"), ft.Divider(height=10, color="transparent"), txt_codigo, txt_pin, ft.Button(content=ft.Text("INGRESAR", size=15, weight=ft.FontWeight.BOLD), width=350, height=48, bgcolor=COLOR_PRIMARIO, color="white", style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=12)), on_click=entrar_click)]))
+        contenedor_login = ft.Container(expand=True, padding=25, alignment=ft.Alignment.CENTER, content=ft.Column(horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER, spacing=18, controls=[ft.Container(width=80, height=80, bgcolor=COLOR_PRIMARIO, border_radius=40, alignment=ft.Alignment.CENTER, content=ft.Icon(ft.Icons.APARTMENT, color="white", size=42)), ft.Text("Portal de Propietarios", size=22, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.Text("Conectado en vivo con la Administracion", size=13, color="#666666"), ft.Divider(height=6, color="transparent"), dd_condo, txt_codigo, txt_pin, ft.Button(content=ft.Text("INGRESAR", size=15, weight=ft.FontWeight.BOLD), width=350, height=48, bgcolor=COLOR_PRIMARIO, color="white", style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=12)), on_click=entrar_click)]))
         page.add(contenedor_login)
     def vista_principal():
         page.clean()
         cuerpo_contenido = ft.Container(expand=True, padding=16)
         def recargar_datos():
             cod = estado_sesion["datos"]["codigo"]
-            estado_sesion["datos"] = obtener_datos_inmueble(cod)
+            estado_sesion["datos"] = obtener_datos_inmueble(estado_sesion["datos"]["rif"], cod)
         def abrir_reportar_pago(e):
             datos = estado_sesion["datos"]
             dd_cuenta = ft.Dropdown(label="A que cuenta pagaste?", value="Banco Condominio (Bs.)", options=[ft.dropdown.Option("Banco Condominio (Bs.)"), ft.dropdown.Option("Caja Chica (Bs.)"), ft.dropdown.Option("Caja / Cuenta Divisas ($)")])
@@ -132,7 +150,7 @@ def main(page: ft.Page):
                     return
                 page.pop_dialog()
                 page.update()
-                registrar_pago_en_revision(datos["codigo"], dd_cuenta.value, monto_val, ref_txt, tf_fecha.value)
+                registrar_pago_en_revision(datos["rif"], datos["codigo"], dd_cuenta.value, monto_val, ref_txt, tf_fecha.value)
                 recargar_datos()
                 page.update()
                 mostrar_snack("Pago enviado a la nube en revision!", COLOR_VERDE)
@@ -153,7 +171,7 @@ def main(page: ft.Page):
                     mostrar_snack("El nuevo PIN debe tener al menos 4 caracteres", COLOR_ROJO)
                     return
                 cod_q = urllib.parse.quote(datos["codigo"])
-                supa_request(f"inmuebles_nube?codigo=eq.{cod_q}", "PATCH", {"pin": np})
+                supa_request(f"inmuebles_nube?rif=eq.{urllib.parse.quote(datos['rif'])}&codigo=eq.{cod_q}", "PATCH", {"pin": np})
                 datos["pin"] = np
                 page.pop_dialog()
                 mostrar_snack("Tu PIN personal fue actualizado con exito!", COLOR_VERDE)
@@ -297,7 +315,23 @@ def generar_pdf_bytes(condominio, rif, codigo, propietario, recibo, fecha, ref, 
     pdf.ln(10)
     pdf.set_font("Helvetica", "I", 9)
     pdf.set_text_color(120, 120, 120)
-    pdf.cell(0, 6, "Documento generado digitalmente desde el Portal de Propietarios.", ln=True, align="C")
+    emision = datetime.now().strftime("%d/%m/%Y %H:%M")
+    pdf.set_draw_color(26, 35, 126)
+    pdf.set_fill_color(244, 246, 249)
+    y_pie = pdf.get_y()
+    pdf.rect(10, y_pie, 190, 30, "DF")
+    pdf.set_xy(14, y_pie + 4)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_text_color(26, 35, 126)
+    pdf.cell(0, 5, f"EMITIDO POR: {str(condominio).encode('latin-1', 'replace').decode('latin-1')}  (RIF: {rif})", ln=True)
+    pdf.set_x(14)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.set_text_color(60, 60, 60)
+    pdf.cell(0, 5, f"Administracion / Contacto: {datos.get('tel_pm', '')}   |   Descargado el: {emision}", ln=True)
+    pdf.set_x(14)
+    pdf.set_font("Helvetica", "I", 8)
+    pdf.set_text_color(95, 95, 95)
+    pdf.cell(0, 5, "Comprobante validado electronicamente a traves del Portal de Propietarios.", ln=True)
     raw_out = pdf.output()
     return bytes(raw_out) if isinstance(raw_out, (bytes, bytearray)) else raw_out.encode("latin-1")
 
