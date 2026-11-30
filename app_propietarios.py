@@ -28,20 +28,17 @@ def supa_request(endpoint, method="GET", data=None):
             return []
 
 def listar_condominios():
-    rows = supa_request("inmuebles_nube?select=rif,condominio", "GET")
-    unicos = {}
-    for r in rows:
-        rf = (r.get("rif") or "").strip().upper()
-        nm = (r.get("condominio") or "Condominio").strip()
-        if rf and rf not in unicos:
-            unicos[rf] = nm
-    return sorted(unicos.items(), key=lambda x: x[1])
+    rows = supa_request("licencias_condominios?estado=eq.ACTIVO&select=rif,nombre", "GET")
+    return sorted([(r["rif"].strip().upper(), r["nombre"].strip()) for r in rows if r.get("rif")], key=lambda x: x[1])
 
 def registrar_pago_en_revision(rif, inmueble, cuenta, monto, referencia, fecha):
     supa_request("pagos_reportados_nube", "POST", {"rif": rif.upper(), "fecha": fecha, "inmueble": inmueble.upper(), "cuenta": cuenta, "monto": float(monto), "referencia": referencia, "estado": "En Revision"})
 
 def obtener_datos_inmueble(rif_condo, codigo_inmueble):
     rif_q = urllib.parse.quote(rif_condo.strip().upper())
+    lic = supa_request(f"licencias_condominios?rif=eq.{rif_q}", "GET")
+    if not lic or lic[0].get("estado") != "ACTIVO":
+        return {"existe": False, "suspendido": True}
     cod_q = urllib.parse.quote(codigo_inmueble.strip().upper())
     res_inm = supa_request(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "GET")
     if not res_inm:
@@ -106,6 +103,9 @@ def main(page: ft.Page):
                 info = obtener_datos_inmueble(rif_sel, cod)
             except Exception as ex:
                 mostrar_snack(f"Error de red: {ex}", COLOR_ROJO)
+                return
+            if info.get("suspendido"):
+                mostrar_snack("Servicio suspendido o licencia inactiva para este condominio.", COLOR_ROJO)
                 return
             if not info.get("existe"):
                 mostrar_snack(f"No se encontro el inmueble '{cod}' en la nube", COLOR_ROJO)
