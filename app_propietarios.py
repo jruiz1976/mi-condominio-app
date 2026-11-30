@@ -83,7 +83,7 @@ def main(page: ft.Page):
             condos = listar_condominios() or [("J-00000000-0", "Residencias El Mirador")]
         except Exception:
             condos = [("J-00000000-0", "Residencias El Mirador")]
-        dd_condo = ft.Dropdown(label="Selecciona tu Condominio", value=condos[0][0], options=[ft.dropdown.Option(key=rf, text=f"{nm} ({rf})") for rf, nm in condos], bgcolor="white", prefix_icon=ft.Icons.APARTMENT)
+        dd_condo = ft.Dropdown(label="Selecciona tu Condominio", value=condos[0][0], options=[ft.dropdown.Option(key=rf, text=f"{nm} ({rf})") for rf, nm in condos], bgcolor="white")
         txt_codigo = ft.TextField(label="Codigo de Inmueble (Ej: 24-B)", prefix_icon=ft.Icons.HOME_WORK_OUTLINED, bgcolor="white", capitalization=ft.TextCapitalization.CHARACTERS)
         txt_pin = ft.TextField(label="Clave / PIN de Acceso", prefix_icon=ft.Icons.LOCK_OUTLINE, password=True, can_reveal_password=True, bgcolor="white")
         def entrar_click(e):
