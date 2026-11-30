@@ -1,0 +1,207 @@
+import flet as ft
+import json, urllib.request, urllib.parse
+from datetime import datetime
+
+SUPABASE_URL = "https://atlyxdywhmrvlaihjyfj.supabase.co"
+SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bHl4ZHl3aG1ydmxhaWhqeWZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTYxNzMsImV4cCI6MjExMTU3MjE3M30.680mx_Ki-3SkQfIr389V8PGO7-N1wHI7UivzV_leS2k"
+
+COLOR_PRIMARIO = "#1A237E"
+COLOR_ACENTO = "#00897B"
+COLOR_FONDO = "#F4F6F9"
+COLOR_VERDE = "#2E7D32"
+COLOR_ROJO = "#C62828"
+COLOR_NARANJA = "#EF6C00"
+
+def supa_request(endpoint, method="GET", data=None):
+    url = f"{SUPABASE_URL}/rest/v1/{endpoint}"
+    headers = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json"}
+    body = json.dumps(data).encode("utf-8") if data is not None else None
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        raw = resp.read().decode("utf-8")
+        try:
+            return json.loads(raw)
+        except Exception:
+            return []
+
+def registrar_pago_en_revision(inmueble, cuenta, monto, referencia, fecha):
+    supa_request("pagos_reportados_nube", "POST", {"fecha": fecha, "inmueble": inmueble.upper(), "cuenta": cuenta, "monto": float(monto), "referencia": referencia, "estado": "En Revision"})
+
+def obtener_datos_inmueble(codigo_inmueble):
+    cod_q = urllib.parse.quote(codigo_inmueble.strip().upper())
+    res_inm = supa_request(f"inmuebles_nube?codigo=eq.{cod_q}", "GET")
+    if not res_inm:
+        return {"existe": False}
+    inm = res_inm[0]
+    cod_real = inm.get("codigo", codigo_inmueble.upper())
+    lista_pagos = []
+    rep = supa_request(f"pagos_reportados_nube?inmueble=eq.{cod_q}&order=id.desc", "GET")
+    for r in rep:
+        simb = "$" if "$" in (r.get("cuenta") or "") else "Bs."
+        est = r.get("estado", "En Revision")
+        lista_pagos.append({"fecha": r.get("fecha", "-"), "monto": f"{simb} {float(r.get('monto', 0)):,.2f}", "ref": r.get("referencia", "S/R"), "recibo": "Pendiente" if est != "Aprobado" else "OK", "estado": est})
+    movs_ing = supa_request(f"movimientos_nube?inmueble=eq.{cod_q}&tipo=eq.Ingreso&order=id.desc", "GET")
+    for m in movs_ing:
+        lista_pagos.append({"fecha": m.get("fecha", "-"), "monto": m.get("monto_txt", "Bs. 0,00"), "ref": m.get("referencia", "S/R"), "recibo": m.get("nro_recibo", "-"), "estado": "Aprobado"})
+    movs_egr = supa_request("movimientos_nube?tipo=eq.Egreso&order=id.desc&limit=15", "GET")
+    lista_gastos = [{"fecha": g.get("fecha", "-"), "cat": g.get("categoria", "Gasto"), "desc": g.get("descripcion", ""), "monto": g.get("monto_txt", "Bs. 0,00")} for g in movs_egr]
+    avisos_db = supa_request("avisos_nube?order=id.desc&limit=15", "GET")
+    lista_avisos = [{"fecha": a.get("fecha", "-"), "titulo": a.get("titulo", ""), "mensaje": a.get("mensaje", ""), "urgente": a.get("urgente", 0)} for a in avisos_db]
+    return {"existe": True, "codigo": cod_real, "propietario": inm.get("propietario", "Propietario"), "condominio": inm.get("condominio", "Mi Condominio"), "rif": inm.get("rif", "J-00000000-0"), "pin": str(inm.get("pin") or "1234"), "tasa": float(inm.get("tasa_bcv", 45.0)), "deuda_usd": float(inm.get("deuda_usd", 0.0)), "deuda_bs": float(inm.get("deuda_bs", 0.0)), "pagos": lista_pagos, "gastos": lista_gastos, "avisos": lista_avisos}
+
+def main(page: ft.Page):
+    page.title = "Mi Condominio - Propietarios"
+    page.bgcolor = COLOR_FONDO
+    page.padding = 0
+    page.window.width = 415
+    page.window.height = 790
+    page.window.resizable = True
+    estado_sesion = {"datos": None}
+    def mostrar_snack(mensaje, color=COLOR_VERDE):
+        page.snack_bar = ft.SnackBar(ft.Text(mensaje, color="white"), bgcolor=color)
+        page.snack_bar.open = True
+        page.update()
+    def vista_login():
+        page.clean()
+        page.appbar = None
+        page.navigation_bar = None
+        txt_codigo = ft.TextField(label="Codigo de Inmueble (Ej: 24-B)", prefix_icon=ft.Icons.HOME_WORK_OUTLINED, bgcolor="white", capitalization=ft.TextCapitalization.CHARACTERS)
+        txt_pin = ft.TextField(label="Clave / PIN de Acceso", prefix_icon=ft.Icons.LOCK_OUTLINE, password=True, can_reveal_password=True, bgcolor="white")
+        def entrar_click(e):
+            cod = (txt_codigo.value or "").strip()
+            if not cod:
+                mostrar_snack("Ingresa el codigo de tu inmueble", COLOR_ROJO)
+                return
+            try:
+                info = obtener_datos_inmueble(cod)
+            except Exception as ex:
+                mostrar_snack(f"Error de red: {ex}", COLOR_ROJO)
+                return
+            if not info.get("existe"):
+                mostrar_snack(f"No se encontro el inmueble '{cod}' en la nube", COLOR_ROJO)
+                return
+            if (txt_pin.value or "").strip() != info.get("pin"):
+                mostrar_snack("PIN incorrecto. Verifica tu clave de acceso.", COLOR_ROJO)
+                return
+            estado_sesion["datos"] = info
+            vista_principal()
+        contenedor_login = ft.Container(expand=True, padding=25, alignment=ft.Alignment.CENTER, content=ft.Column(horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER, spacing=18, controls=[ft.Container(width=80, height=80, bgcolor=COLOR_PRIMARIO, border_radius=40, alignment=ft.Alignment.CENTER, content=ft.Icon(ft.Icons.APARTMENT, color="white", size=42)), ft.Text("Portal de Propietarios", size=22, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.Text("Conectado en vivo con la Administracion", size=13, color="#666666"), ft.Divider(height=10, color="transparent"), txt_codigo, txt_pin, ft.Button(content=ft.Text("INGRESAR", size=15, weight=ft.FontWeight.BOLD), width=350, height=48, bgcolor=COLOR_PRIMARIO, color="white", style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=12)), on_click=entrar_click)]))
+        page.add(contenedor_login)
+    def vista_principal():
+        page.clean()
+        cuerpo_contenido = ft.Container(expand=True, padding=16)
+        def recargar_datos():
+            cod = estado_sesion["datos"]["codigo"]
+            estado_sesion["datos"] = obtener_datos_inmueble(cod)
+        def abrir_reportar_pago(e):
+            datos = estado_sesion["datos"]
+            dd_cuenta = ft.Dropdown(label="A que cuenta pagaste?", value="Banco Condominio (Bs.)", options=[ft.dropdown.Option("Banco Condominio (Bs.)"), ft.dropdown.Option("Caja Chica (Bs.)"), ft.dropdown.Option("Caja / Cuenta Divisas ($)")])
+            tf_monto = ft.TextField(label="Monto Pagado", prefix_icon=ft.Icons.ATTACH_MONEY, keyboard_type=ft.KeyboardType.NUMBER)
+            tf_ref = ft.TextField(label="Nro. de Referencia", prefix_icon=ft.Icons.RECEIPT_LONG)
+            tf_fecha = ft.TextField(label="Fecha del Pago", value=datetime.now().strftime("%d/%m/%Y"), prefix_icon=ft.Icons.CALENDAR_TODAY)
+            def enviar_pago(ev):
+                monto_txt = (tf_monto.value or "").strip().replace(",", ".")
+                ref_txt = (tf_ref.value or "").strip()
+                if not monto_txt or not ref_txt:
+                    mostrar_snack("Completa el monto y la referencia", COLOR_ROJO)
+                    return
+                try:
+                    monto_val = float(monto_txt)
+                except ValueError:
+                    mostrar_snack("Monto invalido", COLOR_ROJO)
+                    return
+                registrar_pago_en_revision(datos["codigo"], dd_cuenta.value, monto_val, ref_txt, tf_fecha.value)
+                recargar_datos()
+                page.pop_dialog()
+                page.update()
+                mostrar_snack("Pago enviado a la nube en revision!", COLOR_VERDE)
+                nav_bar.selected_index = 1
+                render_recibos()
+            dlg_pago = ft.AlertDialog(modal=True, title=ft.Text("Reportar Pago", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=12, controls=[ft.Text(f"Inmueble: {datos['codigo']}", size=13, weight=ft.FontWeight.BOLD), dd_cuenta, tf_monto, tf_ref, tf_fecha]), actions=[ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()), ft.Button("Enviar Reporte", bgcolor=COLOR_ACENTO, color="white", on_click=enviar_pago)])
+            page.show_dialog(dlg_pago)
+        def abrir_cambiar_pin(e):
+            datos = estado_sesion["datos"]
+            tf_act = ft.TextField(label="PIN Actual", password=True, can_reveal_password=True)
+            tf_nvo = ft.TextField(label="Nuevo PIN (4 a 6 digitos)", password=True, can_reveal_password=True)
+            def guardar_pin(ev):
+                if (tf_act.value or "").strip() != datos.get("pin"):
+                    mostrar_snack("El PIN actual no coincide", COLOR_ROJO)
+                    return
+                np = (tf_nvo.value or "").strip()
+                if len(np) < 4:
+                    mostrar_snack("El nuevo PIN debe tener al menos 4 caracteres", COLOR_ROJO)
+                    return
+                cod_q = urllib.parse.quote(datos["codigo"])
+                supa_request(f"inmuebles_nube?codigo=eq.{cod_q}", "PATCH", {"pin": np})
+                datos["pin"] = np
+                page.pop_dialog()
+                mostrar_snack("Tu PIN personal fue actualizado con exito!", COLOR_VERDE)
+            dlg_pin = ft.AlertDialog(modal=True, title=ft.Text("Cambiar mi PIN", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=12, controls=[tf_act, tf_nvo]), actions=[ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()), ft.Button("Guardar PIN", bgcolor=COLOR_PRIMARIO, color="white", on_click=guardar_pin)])
+            page.show_dialog(dlg_pin)
+        def copiar_datos_banco(e):
+            datos = estado_sesion["datos"]
+            page.set_clipboard(f"RIF: {datos['rif']} | Banco de Venezuela (0102) | Tel: 0414-0000000")
+            mostrar_snack("Datos copiados al portapapeles!", COLOR_PRIMARIO)
+        def render_inicio():
+            datos = estado_sesion["datos"]
+            solvente = datos["deuda_usd"] <= 0.01
+            color_estado = COLOR_VERDE if solvente else COLOR_ROJO
+            texto_estado = "SOLVENTE" if solvente else "SALDO PENDIENTE"
+            tarjeta_saldo = ft.Container(bgcolor="white", border_radius=16, padding=20, shadow=ft.BoxShadow(blur_radius=10, color="#15000000", offset=ft.Offset(0, 4)), content=ft.Column(spacing=10, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text("Estado de Cuenta", size=14, color="#666666"), ft.Container(bgcolor=color_estado, padding=ft.Padding.symmetric(horizontal=10, vertical=4), border_radius=20, content=ft.Text(texto_estado, color="white", size=11, weight=ft.FontWeight.BOLD))]), ft.Text(f"$ {datos['deuda_usd']:,.2f}", size=34, weight=ft.FontWeight.BOLD, color=color_estado), ft.Text(f"Equivalente: Bs. {datos['deuda_bs']:,.2f}", size=16, weight=ft.FontWeight.W_600, color="#333333"), ft.Divider(height=8), ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text(f"Tasa BCV: Bs. {datos['tasa']:,.2f}", size=12, color="#666666"), ft.Text(f"Inmueble: {datos['codigo']}", size=12, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO)])]))
+            btn_reportar = ft.Button(content=ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[ft.Icon(ft.Icons.ADD_CARD, color="white"), ft.Text("REPORTAR UN PAGO", size=15, weight=ft.FontWeight.BOLD, color="white")]), width=400, height=52, bgcolor=COLOR_ACENTO, style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=14)), on_click=abrir_reportar_pago)
+            tarjeta_datos_pago = ft.Container(bgcolor="#E8EAF6", border_radius=12, padding=14, content=ft.Column(spacing=6, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text("Datos para Pago Movil:", size=13, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.IconButton(icon=ft.Icons.COPY, icon_size=18, icon_color=COLOR_PRIMARIO, tooltip="Copiar", on_click=copiar_datos_banco)]), ft.Text(f"RIF: {datos['rif']}", size=12, color="#333333"), ft.Text("Banco: Banco de Venezuela (0102)", size=12, color="#333333"), ft.Text("Telefono: 0414-0000000", size=12, color="#333333")]))
+            cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=16, controls=[ft.Text(f"Hola, {datos['propietario']}", size=18, weight=ft.FontWeight.BOLD, color="#222222"), tarjeta_saldo, btn_reportar, tarjeta_datos_pago])
+            page.update()
+        def render_recibos():
+            datos = estado_sesion["datos"]
+            items = [ft.Text("Historial de Mis Pagos", size=18, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO)]
+            if not datos["pagos"]:
+                items.append(ft.Text("No hay pagos registrados aun.", color="#666666"))
+            else:
+                for p in datos["pagos"]:
+                    es_aprobado = p["estado"] == "Aprobado"
+                    color_st = COLOR_VERDE if es_aprobado else COLOR_NARANJA
+                    titulo_rec = f"Recibo #{p['recibo']} - {p['fecha']}" if es_aprobado else f"Reporte - {p['fecha']}"
+                    items.append(ft.Container(bgcolor="white", padding=14, border_radius=12, shadow=ft.BoxShadow(blur_radius=4, color="#10000000"), content=ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Column(spacing=2, controls=[ft.Text(titulo_rec, weight=ft.FontWeight.BOLD, size=13, color="#222222"), ft.Text(f"Ref: {p['ref']}", size=12, color="#666666")]), ft.Column(horizontal_alignment=ft.CrossAxisAlignment.END, spacing=4, controls=[ft.Text(p["monto"], weight=ft.FontWeight.BOLD, size=14, color=color_st), ft.Container(bgcolor=color_st, padding=ft.Padding.symmetric(horizontal=8, vertical=2), border_radius=10, content=ft.Text(p["estado"], size=10, color="white", weight=ft.FontWeight.BOLD))])])))
+            cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=10, controls=items)
+            page.update()
+        def render_gastos():
+            datos = estado_sesion["datos"]
+            items = [ft.Text("Gastos del Condominio", size=18, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.Text("Transparencia de egresos recientes", size=12, color="#666666")]
+            if not datos["gastos"]:
+                items.append(ft.Text("No hay gastos cargados este mes.", color="#666666"))
+            else:
+                for g in datos["gastos"]:
+                    items.append(ft.Container(bgcolor="white", padding=14, border_radius=12, shadow=ft.BoxShadow(blur_radius=4, color="#10000000"), content=ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Column(expand=True, spacing=2, controls=[ft.Text(g["cat"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_PRIMARIO), ft.Text(g["desc"], size=12, color="#444444"), ft.Text(g["fecha"], size=11, color="#888888")]), ft.Text(g["monto"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_ROJO)])))
+            cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=10, controls=items)
+            page.update()
+        def render_avisos():
+            datos = estado_sesion["datos"]
+            items = [ft.Text("Avisos de la Administracion", size=18, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.Text("Comunicados oficiales de la Junta", size=12, color="#666666")]
+            if not datos["avisos"]:
+                items.append(ft.Text("No hay comunicados recientes.", color="#666666"))
+            else:
+                for av in datos["avisos"]:
+                    es_urg = av["urgente"] == 1
+                    borde_color = COLOR_ROJO if es_urg else COLOR_PRIMARIO
+                    etiqueta = "IMPORTANTE" if es_urg else "COMUNICADO"
+                    items.append(ft.Container(bgcolor="white", padding=14, border_radius=12, border=ft.Border.only(left=ft.BorderSide(4, borde_color)), shadow=ft.BoxShadow(blur_radius=4, color="#10000000"), content=ft.Column(spacing=6, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Container(bgcolor=borde_color, padding=ft.Padding.symmetric(horizontal=8, vertical=2), border_radius=8, content=ft.Text(etiqueta, size=10, color="white", weight=ft.FontWeight.BOLD)), ft.Text(av["fecha"], size=11, color="#888888")]), ft.Text(av["titulo"], weight=ft.FontWeight.BOLD, size=14, color="#222222"), ft.Text(av["mensaje"], size=12, color="#444444")])))
+            cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=10, controls=items)
+            page.update()
+        def cambiar_tab(e):
+            idx = e.control.selected_index
+            if idx == 0: render_inicio()
+            elif idx == 1: render_recibos()
+            elif idx == 2: render_gastos()
+            elif idx == 3: render_avisos()
+        datos_ini = estado_sesion["datos"]
+        page.appbar = ft.AppBar(title=ft.Text(datos_ini.get("condominio", "Mi Condominio"), size=16, weight=ft.FontWeight.BOLD, color="white"), bgcolor=COLOR_PRIMARIO, actions=[ft.IconButton(ft.Icons.REFRESH, icon_color="white", tooltip="Actualizar", on_click=lambda _: (recargar_datos(), render_inicio(), mostrar_snack("Datos actualizados!"))), ft.IconButton(ft.Icons.LOCK_RESET, icon_color="white", tooltip="Cambiar mi PIN", on_click=abrir_cambiar_pin), ft.IconButton(ft.Icons.LOGOUT, icon_color="white", tooltip="Salir", on_click=lambda _: vista_login())])
+        nav_bar = ft.NavigationBar(bgcolor="white", selected_index=0, on_change=cambiar_tab, destinations=[ft.NavigationBarDestination(icon=ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED, selected_icon=ft.Icons.ACCOUNT_BALANCE_WALLET, label="Mi Saldo"), ft.NavigationBarDestination(icon=ft.Icons.RECEIPT_LONG_OUTLINED, selected_icon=ft.Icons.RECEIPT_LONG, label="Mis Pagos"), ft.NavigationBarDestination(icon=ft.Icons.PIE_CHART_OUTLINE, selected_icon=ft.Icons.PIE_CHART, label="Gastos"), ft.NavigationBarDestination(icon=ft.Icons.CAMPAIGN_OUTLINED, selected_icon=ft.Icons.CAMPAIGN, label="Avisos")])
+        page.navigation_bar = nav_bar
+        page.add(cuerpo_contenido)
+        render_inicio()
+    vista_login()
+
+import os
+if __name__ == "__main__":
+    ft.run(main, view=ft.AppView.WEB_BROWSER, port=int(os.environ.get("PORT", 8550)), host="0.0.0.0")
