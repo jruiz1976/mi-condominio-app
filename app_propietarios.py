@@ -136,7 +136,7 @@ def main(page: ft.Page):
                 mostrar_snack("Pago enviado a la nube en revision!", COLOR_VERDE)
                 nav_bar.selected_index = 1
                 render_recibos()
-            dlg_pago = ft.AlertDialog(modal=True, title=ft.Text("Reportar Pago", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=12, controls=[ft.Text(f"Inmueble: {datos['codigo']}", size=13, weight=ft.FontWeight.BOLD), dd_cuenta, tf_monto, tf_ref, tf_fecha]), actions=[ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()), ft.Button("Enviar Reporte", bgcolor=COLOR_ACENTO, color="white", on_click=enviar_pago)])
+            dlg_pago = ft.AlertDialog(modal=True, bgcolor="white", title=ft.Text("Reportar Pago", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=12, controls=[ft.Text(f"Inmueble: {datos['codigo']}", size=13, weight=ft.FontWeight.BOLD), dd_cuenta, tf_monto, tf_ref, tf_fecha]), actions=[ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()), ft.Button("Enviar Reporte", bgcolor=COLOR_ACENTO, color="white", on_click=enviar_pago)])
             page.show_dialog(dlg_pago)
         def abrir_cambiar_pin(e):
             datos = estado_sesion["datos"]
@@ -155,7 +155,7 @@ def main(page: ft.Page):
                 datos["pin"] = np
                 page.pop_dialog()
                 mostrar_snack("Tu PIN personal fue actualizado con exito!", COLOR_VERDE)
-            dlg_pin = ft.AlertDialog(modal=True, title=ft.Text("Cambiar mi PIN", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=12, controls=[tf_act, tf_nvo]), actions=[ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()), ft.Button("Guardar PIN", bgcolor=COLOR_PRIMARIO, color="white", on_click=guardar_pin)])
+            dlg_pin = ft.AlertDialog(modal=True, bgcolor="white", title=ft.Text("Cambiar mi PIN", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=12, controls=[tf_act, tf_nvo]), actions=[ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()), ft.Button("Guardar PIN", bgcolor=COLOR_PRIMARIO, color="white", on_click=guardar_pin)])
             page.show_dialog(dlg_pin)
         def copiar_datos_banco(e):
             datos = estado_sesion["datos"]
@@ -173,10 +173,10 @@ def main(page: ft.Page):
             page.update()
         def ver_comprobante(pago):
             datos = estado_sesion["datos"]
-            def descargar_pdf(ev):
+            async def descargar_pdf(ev):
                 url_pdf = generar_pdf_recibo(datos, pago)
-                page.launch_url(url_pdf)
-            dlg_rec = ft.AlertDialog(modal=True, title=ft.Text("Comprobante Oficial", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=8, controls=[ft.Text(datos.get("condominio", ""), weight=ft.FontWeight.BOLD, size=14), ft.Text(f"RIF: {datos.get('rif', '')}", size=12, color="#555555"), ft.Divider(), ft.Text(f"Inmueble: {datos.get('codigo')} - {datos.get('propietario')}", size=13), ft.Text(f"Recibo Nro: {pago.get('recibo')} | Fecha: {pago.get('fecha')}", size=13), ft.Text(f"Referencia: {pago.get('ref')}", size=13), ft.Text(f"Monto: {pago.get('monto')}", size=16, weight=ft.FontWeight.BOLD, color=COLOR_VERDE)]), actions=[ft.TextButton("Cerrar", on_click=lambda _: page.pop_dialog()), ft.Button("Descargar PDF", icon=ft.Icons.PICTURE_AS_PDF, bgcolor=COLOR_PRIMARIO, color="white", on_click=descargar_pdf)])
+                await page.launch_url(url_pdf)
+            dlg_rec = ft.AlertDialog(modal=True, bgcolor="white", title=ft.Text("Comprobante Oficial", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=8, controls=[ft.Text(datos.get("condominio", ""), weight=ft.FontWeight.BOLD, size=14), ft.Text(f"RIF: {datos.get('rif', '')}", size=12, color="#555555"), ft.Divider(), ft.Text(f"Inmueble: {datos.get('codigo')} - {datos.get('propietario')}", size=13), ft.Text(f"Recibo Nro: {pago.get('recibo')} | Fecha: {pago.get('fecha')}", size=13), ft.Text(f"Referencia: {pago.get('ref')}", size=13), ft.Text(f"Monto: {pago.get('monto')}", size=16, weight=ft.FontWeight.BOLD, color=COLOR_VERDE)]), actions=[ft.TextButton("Cerrar", on_click=lambda _: page.pop_dialog()), ft.Button("Descargar PDF", icon=ft.Icons.PICTURE_AS_PDF, bgcolor=COLOR_PRIMARIO, color="white", on_click=descargar_pdf)])
             page.show_dialog(dlg_rec)
         def render_recibos():
             datos = estado_sesion["datos"]
