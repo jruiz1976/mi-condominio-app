@@ -205,8 +205,25 @@ def main(page: ft.Page):
             texto_estado = "SOLVENTE" if solvente else "SALDO PENDIENTE"
             tarjeta_saldo = ft.Container(bgcolor="white", border_radius=16, padding=20, shadow=ft.BoxShadow(blur_radius=10, color="#15000000", offset=ft.Offset(0, 4)), content=ft.Column(spacing=10, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text("Estado de Cuenta", size=14, color="#666666"), ft.Container(bgcolor=color_estado, padding=ft.Padding.symmetric(horizontal=10, vertical=4), border_radius=20, content=ft.Text(texto_estado, color="white", size=11, weight=ft.FontWeight.BOLD))]), ft.Text(f"$ {datos['deuda_usd']:,.2f}", size=34, weight=ft.FontWeight.BOLD, color=color_estado), ft.Text(f"Equivalente: Bs. {datos['deuda_bs']:,.2f}", size=16, weight=ft.FontWeight.W_600, color="#333333"), ft.Divider(height=8), ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text(f"Tasa BCV: Bs. {datos['tasa']:,.2f}", size=12, color="#666666"), ft.Text(f"Inmueble: {datos['codigo']}", size=12, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO)])]))
             btn_reportar = ft.Button(content=ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[ft.Icon(ft.Icons.ADD_CARD, color="white"), ft.Text("REPORTAR UN PAGO", size=15, weight=ft.FontWeight.BOLD, color="white")]), width=400, height=52, bgcolor=COLOR_ACENTO, style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=14)), on_click=abrir_reportar_pago)
+            controles_inicio = [ft.Text(f"Hola, {datos['propietario']}", size=18, weight=ft.FontWeight.BOLD, color="#222222"), tarjeta_saldo, btn_reportar]
+            if solvente:
+                os.makedirs("assets", exist_ok=True)
+                safe_rif = "".join(ch for ch in str(datos.get("rif", "0")) if ch.isalnum()) or "0"
+                fname_sol = f"Solvencia_{safe_rif}_{datos.get('codigo', 'INM')}.pdf"
+                with open(os.path.join("assets", fname_sol), "wb") as fs:
+                    fs.write(generar_pdf_solvencia(datos))
+                btn_solvencia = ft.Button(
+                    content=ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[ft.Icon(ft.Icons.VERIFIED, color="white"), ft.Text("CONSTANCIA DE SOLVENCIA (PDF)", size=14, weight=ft.FontWeight.BOLD, color="white")]),
+                    width=400,
+                    height=48,
+                    bgcolor=COLOR_PRIMARIO,
+                    style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=14)),
+                    url=f"/{fname_sol}"
+                )
+                controles_inicio.append(btn_solvencia)
             tarjeta_datos_pago = ft.Container(bgcolor="#E8EAF6", border_radius=12, padding=14, content=ft.Column(spacing=6, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text("Datos para Pago Movil:", size=13, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.IconButton(icon=ft.Icons.COPY, icon_size=18, icon_color=COLOR_PRIMARIO, tooltip="Copiar", on_click=copiar_datos_banco)]), ft.Text(f"RIF: {datos['rif']}", size=12, color="#333333"), ft.Text(f"Banco: {datos['banco_pm']}", size=12, color="#333333"), ft.Text(f"Telefono: {datos['tel_pm']}", size=12, color="#333333")]))
-            cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=16, controls=[ft.Text(f"Hola, {datos['propietario']}", size=18, weight=ft.FontWeight.BOLD, color="#222222"), tarjeta_saldo, btn_reportar, tarjeta_datos_pago])
+            controles_inicio.append(tarjeta_datos_pago)
+            cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=16, controls=controles_inicio)
             page.update()
         def ver_comprobante(pago):
             datos = estado_sesion["datos"]
@@ -303,6 +320,65 @@ def main(page: ft.Page):
 
 import os
 from fpdf import FPDF
+
+def generar_pdf_solvencia(datos):
+    condominio = str(datos.get("condominio", "CONDOMINIO"))
+    rif = str(datos.get("rif", ""))
+    codigo = str(datos.get("codigo", ""))
+    propietario = str(datos.get("propietario", ""))
+    emision = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_fill_color(26, 35, 126)
+    pdf.rect(0, 0, 210, 34, "F")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 12, condominio.encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 8, f"RIF: {rif}  |  JUNTA DE CONDOMINIO", ln=True, align="C")
+    pdf.ln(18)
+
+    pdf.set_text_color(26, 35, 126)
+    pdf.set_font("Helvetica", "B", 15)
+    pdf.cell(0, 10, "CONSTANCIA DE SOLVENCIA ADMINISTRATIVA", ln=True, align="C")
+    pdf.ln(10)
+
+    pdf.set_text_color(30, 30, 30)
+    pdf.set_font("Helvetica", "", 12)
+    cuerpo = (
+        f"Por medio de la presente, la Administracion de {condominio} (RIF: {rif}) hace constar que el inmueble "
+        f"identificado con el codigo {codigo}, registrado a nombre de {propietario}, se encuentra a la fecha "
+        f"({emision}) completamente SOLVENTE en el pago de sus cuotas ordinarias y extraordinarias de condominio, "
+        f"presentando un saldo deudor de $ 0,00 (Bs. 0,00)."
+    )
+    pdf.multi_cell(0, 8, cuerpo.encode("latin-1", "replace").decode("latin-1"))
+    pdf.ln(10)
+
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.set_text_color(46, 125, 50)
+    pdf.cell(0, 10, "ESTADO DE CUENTA VERIFICADO: SOLVENTE", ln=True, align="C")
+    pdf.ln(16)
+
+    pdf.set_draw_color(26, 35, 126)
+    pdf.set_fill_color(244, 246, 249)
+    y_pie = pdf.get_y()
+    pdf.rect(10, y_pie, 190, 30, "DF")
+    pdf.set_xy(14, y_pie + 4)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_text_color(26, 35, 126)
+    pdf.cell(0, 5, f"EMITIDO POR: {condominio.encode('latin-1', 'replace').decode('latin-1')}  (RIF: {rif})", ln=True)
+    pdf.set_x(14)
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.set_text_color(60, 60, 60)
+    pdf.cell(0, 5, f"Fecha y hora de emision digital: {emision}   |   Inmueble: {codigo}", ln=True)
+    pdf.set_x(14)
+    pdf.set_font("Helvetica", "I", 8)
+    pdf.set_text_color(95, 95, 95)
+    pdf.cell(0, 5, "Constancia validada electronicamente a traves del Sistema de Gestion y Portal de Propietarios.", ln=True)
+
+    raw_out = pdf.output()
+    return bytes(raw_out) if isinstance(raw_out, (bytes, bytearray)) else raw_out.encode("latin-1")
 
 def generar_pdf_bytes(condominio, rif, codigo, propietario, recibo, fecha, ref, monto, estado):
     pdf = FPDF()
