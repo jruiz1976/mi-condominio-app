@@ -85,10 +85,19 @@ def main(page: ft.Page):
         except Exception:
             condos = [("J-00000000-0", "Residencias El Mirador")]
         dd_condo = ft.Dropdown(label="Selecciona tu Condominio", value=condos[0][0], options=[ft.dropdown.Option(key=rf, text=f"{nm} ({rf})") for rf, nm in condos], bgcolor="white")
+        txt_rif_manual = ft.TextField(color="#111111", label="RIF del Condominio (Ej: J-12345678-9)", prefix_icon=ft.Icons.APARTMENT, bgcolor="white", capitalization=ft.TextCapitalization.CHARACTERS, visible=False)
+        modo_manual = {"activo": False}
+        def alternar_rif(ev):
+            modo_manual["activo"] = not modo_manual["activo"]
+            dd_condo.visible = not modo_manual["activo"]
+            txt_rif_manual.visible = modo_manual["activo"]
+            btn_alt.content = ft.Text("Elegir de la lista" if modo_manual["activo"] else "Escribir RIF manualmente")
+            page.update()
+        btn_alt = ft.TextButton(content=ft.Text("Escribir RIF manualmente"), on_click=alternar_rif)
         txt_codigo = ft.TextField(color="#111111", label="Codigo de Inmueble (Ej: 24-B)", prefix_icon=ft.Icons.HOME_WORK_OUTLINED, bgcolor="white", capitalization=ft.TextCapitalization.CHARACTERS)
         txt_pin = ft.TextField(color="#111111", label="Clave / PIN de Acceso", prefix_icon=ft.Icons.LOCK_OUTLINE, password=True, can_reveal_password=True, bgcolor="white")
         def entrar_click(e):
-            rif_sel = (dd_condo.value or "").strip()
+            rif_sel = (txt_rif_manual.value if modo_manual["activo"] else dd_condo.value or "").strip()
             cod = (txt_codigo.value or "").strip()
             if not rif_sel or not cod:
                 mostrar_snack("Selecciona tu condominio e ingresa el codigo", COLOR_ROJO)
@@ -106,7 +115,7 @@ def main(page: ft.Page):
                 return
             estado_sesion["datos"] = info
             vista_principal()
-        contenedor_login = ft.Container(expand=True, padding=25, alignment=ft.Alignment.CENTER, content=ft.Column(horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER, spacing=18, controls=[ft.Container(width=80, height=80, bgcolor=COLOR_PRIMARIO, border_radius=40, alignment=ft.Alignment.CENTER, content=ft.Icon(ft.Icons.APARTMENT, color="white", size=42)), ft.Text("Portal de Propietarios", size=22, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.Text("Conectado en vivo con la Administracion", size=13, color="#666666"), ft.Divider(height=6, color="transparent"), dd_condo, txt_codigo, txt_pin, ft.Button(content=ft.Text("INGRESAR", size=15, weight=ft.FontWeight.BOLD), width=350, height=48, bgcolor=COLOR_PRIMARIO, color="white", style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=12)), on_click=entrar_click)]))
+        contenedor_login = ft.Container(expand=True, padding=25, alignment=ft.Alignment.CENTER, content=ft.Column(horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER, spacing=18, controls=[ft.Container(width=80, height=80, bgcolor=COLOR_PRIMARIO, border_radius=40, alignment=ft.Alignment.CENTER, content=ft.Icon(ft.Icons.APARTMENT, color="white", size=42)), ft.Text("Portal de Propietarios", size=22, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.Text("Conectado en vivo con la Administracion", size=13, color="#666666"), ft.Divider(height=6, color="transparent"), dd_condo, txt_rif_manual, btn_alt, txt_codigo, txt_pin, ft.Button(content=ft.Text("INGRESAR", size=15, weight=ft.FontWeight.BOLD), width=350, height=48, bgcolor=COLOR_PRIMARIO, color="white", style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=12)), on_click=entrar_click)]))
         page.add(contenedor_login)
     def vista_principal():
         page.clean()
@@ -178,10 +187,13 @@ def main(page: ft.Page):
                 mostrar_snack("Tu PIN personal fue actualizado con exito!", COLOR_VERDE)
             dlg_pin = ft.AlertDialog(modal=True, bgcolor="white", title=ft.Text("Cambiar mi PIN", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=12, controls=[tf_act, tf_nvo]), actions=[ft.TextButton("Cancelar", on_click=lambda _: page.pop_dialog()), ft.Button("Guardar PIN", bgcolor=COLOR_PRIMARIO, color="white", on_click=guardar_pin)])
             page.show_dialog(dlg_pin)
-        def copiar_datos_banco(e):
+        async def copiar_datos_banco(e):
             datos = estado_sesion["datos"]
-            page.set_clipboard(f"RIF: {datos['rif']} | {datos['banco_pm']} | Tel: {datos['tel_pm']}")
-            mostrar_snack("Datos copiados al portapapeles!", COLOR_PRIMARIO)
+            try:
+                await ft.Clipboard().set(f"RIF: {datos['rif']} | {datos['banco_pm']} | Tel: {datos['tel_pm']}")
+                mostrar_snack("Datos copiados al portapapeles!", COLOR_PRIMARIO)
+            except Exception:
+                mostrar_snack(f"RIF: {datos['rif']} | {datos['tel_pm']}", COLOR_PRIMARIO)
         def render_inicio():
             datos = estado_sesion["datos"]
             solvente = datos["deuda_usd"] <= 0.01
