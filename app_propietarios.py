@@ -171,6 +171,13 @@ def main(page: ft.Page):
             tarjeta_datos_pago = ft.Container(bgcolor="#E8EAF6", border_radius=12, padding=14, content=ft.Column(spacing=6, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text("Datos para Pago Movil:", size=13, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.IconButton(icon=ft.Icons.COPY, icon_size=18, icon_color=COLOR_PRIMARIO, tooltip="Copiar", on_click=copiar_datos_banco)]), ft.Text(f"RIF: {datos['rif']}", size=12, color="#333333"), ft.Text(f"Banco: {datos['banco_pm']}", size=12, color="#333333"), ft.Text(f"Telefono: {datos['tel_pm']}", size=12, color="#333333")]))
             cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=16, controls=[ft.Text(f"Hola, {datos['propietario']}", size=18, weight=ft.FontWeight.BOLD, color="#222222"), tarjeta_saldo, btn_reportar, tarjeta_datos_pago])
             page.update()
+        def ver_comprobante(pago):
+            datos = estado_sesion["datos"]
+            def descargar_pdf(ev):
+                url_pdf = generar_pdf_recibo(datos, pago)
+                page.launch_url(url_pdf)
+            dlg_rec = ft.AlertDialog(modal=True, title=ft.Text("Comprobante Oficial", weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), content=ft.Column(tight=True, spacing=8, controls=[ft.Text(datos.get("condominio", ""), weight=ft.FontWeight.BOLD, size=14), ft.Text(f"RIF: {datos.get('rif', '')}", size=12, color="#555555"), ft.Divider(), ft.Text(f"Inmueble: {datos.get('codigo')} - {datos.get('propietario')}", size=13), ft.Text(f"Recibo Nro: {pago.get('recibo')} | Fecha: {pago.get('fecha')}", size=13), ft.Text(f"Referencia: {pago.get('ref')}", size=13), ft.Text(f"Monto: {pago.get('monto')}", size=16, weight=ft.FontWeight.BOLD, color=COLOR_VERDE)]), actions=[ft.TextButton("Cerrar", on_click=lambda _: page.pop_dialog()), ft.Button("Descargar PDF", icon=ft.Icons.PICTURE_AS_PDF, bgcolor=COLOR_PRIMARIO, color="white", on_click=descargar_pdf)])
+            page.show_dialog(dlg_rec)
         def render_recibos():
             datos = estado_sesion["datos"]
             items = [ft.Text("Historial de Mis Pagos", size=18, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO)]
@@ -181,7 +188,7 @@ def main(page: ft.Page):
                     es_aprobado = p["estado"] == "Aprobado"
                     color_st = COLOR_VERDE if es_aprobado else COLOR_NARANJA
                     titulo_rec = f"Recibo #{p['recibo']} - {p['fecha']}" if es_aprobado else f"Reporte - {p['fecha']}"
-                    items.append(ft.Container(bgcolor="white", padding=14, border_radius=12, shadow=ft.BoxShadow(blur_radius=4, color="#10000000"), content=ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Column(spacing=2, controls=[ft.Text(titulo_rec, weight=ft.FontWeight.BOLD, size=13, color="#222222"), ft.Text(f"Ref: {p['ref']}", size=12, color="#666666")]), ft.Column(horizontal_alignment=ft.CrossAxisAlignment.END, spacing=4, controls=[ft.Text(p["monto"], weight=ft.FontWeight.BOLD, size=14, color=color_st), ft.Container(bgcolor=color_st, padding=ft.Padding.symmetric(horizontal=8, vertical=2), border_radius=10, content=ft.Text(p["estado"], size=10, color="white", weight=ft.FontWeight.BOLD))])])))
+                    items.append(ft.Container(bgcolor="white", padding=14, border_radius=12, shadow=ft.BoxShadow(blur_radius=4, color="#10000000"), on_click=(lambda _, pg=p: ver_comprobante(pg)) if es_aprobado else None, content=ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Column(spacing=2, controls=[ft.Text(titulo_rec, weight=ft.FontWeight.BOLD, size=13, color="#222222"), ft.Text(f"Ref: {p['ref']}", size=12, color="#666666")]), ft.Column(horizontal_alignment=ft.CrossAxisAlignment.END, spacing=4, controls=[ft.Text(p["monto"], weight=ft.FontWeight.BOLD, size=14, color=color_st), ft.Container(bgcolor=color_st, padding=ft.Padding.symmetric(horizontal=8, vertical=2), border_radius=10, content=ft.Text(p["estado"], size=10, color="white", weight=ft.FontWeight.BOLD))])])))
             cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=10, controls=items)
             page.update()
         def render_gastos():
@@ -191,7 +198,7 @@ def main(page: ft.Page):
                 items.append(ft.Text("No hay gastos cargados este mes.", color="#666666"))
             else:
                 for g in datos["gastos"]:
-                    items.append(ft.Container(bgcolor="white", padding=14, border_radius=12, shadow=ft.BoxShadow(blur_radius=4, color="#10000000"), content=ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Column(expand=True, spacing=2, controls=[ft.Text(g["cat"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_PRIMARIO), ft.Text(g["desc"], size=12, color="#444444"), ft.Text(g["fecha"], size=11, color="#888888")]), ft.Text(g["monto"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_ROJO)])))
+                    items.append(ft.Container(bgcolor="white", padding=14, border_radius=12, shadow=ft.BoxShadow(blur_radius=4, color="#10000000"), on_click=(lambda _, pg=p: ver_comprobante(pg)) if es_aprobado else None, content=ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Column(expand=True, spacing=2, controls=[ft.Text(g["cat"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_PRIMARIO), ft.Text(g["desc"], size=12, color="#444444"), ft.Text(g["fecha"], size=11, color="#888888")]), ft.Text(g["monto"], weight=ft.FontWeight.BOLD, size=13, color=COLOR_ROJO)])))
             cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=10, controls=items)
             page.update()
         def render_avisos():
@@ -222,5 +229,43 @@ def main(page: ft.Page):
     vista_login()
 
 import os
+from fpdf import FPDF
+
+def generar_pdf_recibo(datos, pago):
+    os.makedirs("assets/recibos", exist_ok=True)
+    safe_ref = "".join(c for c in str(pago.get("ref", "0")) if c.isalnum()) or "0"
+    fname = f"Recibo_{datos['codigo']}_{safe_ref}.pdf"
+    fpath = os.path.join("assets", "recibos", fname)
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_fill_color(26, 35, 126)
+    pdf.rect(0, 0, 210, 32, "F")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 12, str(datos.get("condominio", "CONDOMINIO")).encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 8, f"RIF: {datos.get('rif', '')} | COMPROBANTE DE PAGO", ln=True, align="C")
+    pdf.ln(14)
+    pdf.set_text_color(30, 30, 30)
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.cell(0, 9, f"Recibo Nro: {pago.get('recibo', '-')}     |     Fecha: {pago.get('fecha', '-')}", ln=True)
+    pdf.line(10, pdf.get_y(), 200, pdf.get_y())
+    pdf.ln(4)
+    pdf.set_font("Helvetica", "", 11)
+    pdf.cell(0, 8, f"Inmueble: {datos.get('codigo', '')}", ln=True)
+    pdf.cell(0, 8, f"Propietario: {str(datos.get('propietario', '')).encode('latin-1', 'replace').decode('latin-1')}", ln=True)
+    pdf.cell(0, 8, f"Referencia Bancaria: {pago.get('ref', 'S/R')}", ln=True)
+    pdf.cell(0, 8, f"Estado: {pago.get('estado', 'Aprobado')}", ln=True)
+    pdf.ln(4)
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.set_text_color(46, 125, 50)
+    pdf.cell(0, 12, f"MONTO PAGADO: {pago.get('monto', '')}", ln=True)
+    pdf.ln(10)
+    pdf.set_font("Helvetica", "I", 9)
+    pdf.set_text_color(120, 120, 120)
+    pdf.cell(0, 6, "Documento generado digitalmente desde el Portal de Propietarios.", ln=True, align="C")
+    pdf.output(fpath)
+    return f"/recibos/{fname}"
+
 if __name__ == "__main__":
-    ft.run(main, view=ft.AppView.WEB_BROWSER, port=int(os.environ.get("PORT", 8550)), host="0.0.0.0")
+    ft.run(main, view=ft.AppView.WEB_BROWSER, port=int(os.environ.get("PORT", 8550)), host="0.0.0.0", assets_dir="assets")
