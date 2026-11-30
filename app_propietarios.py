@@ -9,7 +9,7 @@ COLOR_PRIMARIO = "#1A237E"
 COLOR_ACENTO = "#00897B"
 COLOR_FONDO = "#F4F6F9"
 COLOR_VERDE = "#2E7D32"
-COLOR_ROJO = "#C62828"
+COLOR_ROJO = "#D9534F"
 COLOR_NARANJA = "#EF6C00"
 
 def supa_request(endpoint, method="GET", data=None):
@@ -47,7 +47,7 @@ def obtener_datos_inmueble(codigo_inmueble):
     lista_gastos = [{"fecha": g.get("fecha", "-"), "cat": g.get("categoria", "Gasto"), "desc": g.get("descripcion", ""), "monto": g.get("monto_txt", "Bs. 0,00")} for g in movs_egr]
     avisos_db = supa_request("avisos_nube?order=id.desc&limit=15", "GET")
     lista_avisos = [{"fecha": a.get("fecha", "-"), "titulo": a.get("titulo", ""), "mensaje": a.get("mensaje", ""), "urgente": a.get("urgente", 0)} for a in avisos_db]
-    return {"existe": True, "codigo": cod_real, "propietario": inm.get("propietario", "Propietario"), "condominio": inm.get("condominio", "Mi Condominio"), "rif": inm.get("rif", "J-00000000-0"), "pin": str(inm.get("pin") or "1234"), "tasa": float(inm.get("tasa_bcv", 45.0)), "deuda_usd": float(inm.get("deuda_usd", 0.0)), "deuda_bs": float(inm.get("deuda_bs", 0.0)), "pagos": lista_pagos, "gastos": lista_gastos, "avisos": lista_avisos}
+    return {"existe": True, "codigo": cod_real, "propietario": inm.get("propietario", "Propietario"), "condominio": inm.get("condominio", "Mi Condominio"), "rif": inm.get("rif", "J-00000000-0"), "banco_pm": inm.get("banco_pm") or "Banco de Venezuela (0102)", "tel_pm": inm.get("tel_pm") or "0414-0000000", "pin": str(inm.get("pin") or "1234"), "tasa": float(inm.get("tasa_bcv", 45.0)), "deuda_usd": float(inm.get("deuda_usd", 0.0)), "deuda_bs": float(inm.get("deuda_bs", 0.0)), "pagos": lista_pagos, "gastos": lista_gastos, "avisos": lista_avisos}
 
 def main(page: ft.Page):
     page.title = "Mi Condominio - Propietarios"
@@ -140,7 +140,7 @@ def main(page: ft.Page):
             page.show_dialog(dlg_pin)
         def copiar_datos_banco(e):
             datos = estado_sesion["datos"]
-            page.set_clipboard(f"RIF: {datos['rif']} | Banco de Venezuela (0102) | Tel: 0414-0000000")
+            page.set_clipboard(f"RIF: {datos['rif']} | {datos['banco_pm']} | Tel: {datos['tel_pm']}")
             mostrar_snack("Datos copiados al portapapeles!", COLOR_PRIMARIO)
         def render_inicio():
             datos = estado_sesion["datos"]
@@ -149,7 +149,7 @@ def main(page: ft.Page):
             texto_estado = "SOLVENTE" if solvente else "SALDO PENDIENTE"
             tarjeta_saldo = ft.Container(bgcolor="white", border_radius=16, padding=20, shadow=ft.BoxShadow(blur_radius=10, color="#15000000", offset=ft.Offset(0, 4)), content=ft.Column(spacing=10, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text("Estado de Cuenta", size=14, color="#666666"), ft.Container(bgcolor=color_estado, padding=ft.Padding.symmetric(horizontal=10, vertical=4), border_radius=20, content=ft.Text(texto_estado, color="white", size=11, weight=ft.FontWeight.BOLD))]), ft.Text(f"$ {datos['deuda_usd']:,.2f}", size=34, weight=ft.FontWeight.BOLD, color=color_estado), ft.Text(f"Equivalente: Bs. {datos['deuda_bs']:,.2f}", size=16, weight=ft.FontWeight.W_600, color="#333333"), ft.Divider(height=8), ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text(f"Tasa BCV: Bs. {datos['tasa']:,.2f}", size=12, color="#666666"), ft.Text(f"Inmueble: {datos['codigo']}", size=12, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO)])]))
             btn_reportar = ft.Button(content=ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[ft.Icon(ft.Icons.ADD_CARD, color="white"), ft.Text("REPORTAR UN PAGO", size=15, weight=ft.FontWeight.BOLD, color="white")]), width=400, height=52, bgcolor=COLOR_ACENTO, style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=14)), on_click=abrir_reportar_pago)
-            tarjeta_datos_pago = ft.Container(bgcolor="#E8EAF6", border_radius=12, padding=14, content=ft.Column(spacing=6, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text("Datos para Pago Movil:", size=13, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.IconButton(icon=ft.Icons.COPY, icon_size=18, icon_color=COLOR_PRIMARIO, tooltip="Copiar", on_click=copiar_datos_banco)]), ft.Text(f"RIF: {datos['rif']}", size=12, color="#333333"), ft.Text("Banco: Banco de Venezuela (0102)", size=12, color="#333333"), ft.Text("Telefono: 0414-0000000", size=12, color="#333333")]))
+            tarjeta_datos_pago = ft.Container(bgcolor="#E8EAF6", border_radius=12, padding=14, content=ft.Column(spacing=6, controls=[ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text("Datos para Pago Movil:", size=13, weight=ft.FontWeight.BOLD, color=COLOR_PRIMARIO), ft.IconButton(icon=ft.Icons.COPY, icon_size=18, icon_color=COLOR_PRIMARIO, tooltip="Copiar", on_click=copiar_datos_banco)]), ft.Text(f"RIF: {datos['rif']}", size=12, color="#333333"), ft.Text(f"Banco: {datos['banco_pm']}", size=12, color="#333333"), ft.Text(f"Telefono: {datos['tel_pm']}", size=12, color="#333333")]))
             cuerpo_contenido.content = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=16, controls=[ft.Text(f"Hola, {datos['propietario']}", size=18, weight=ft.FontWeight.BOLD, color="#222222"), tarjeta_saldo, btn_reportar, tarjeta_datos_pago])
             page.update()
         def render_recibos():
