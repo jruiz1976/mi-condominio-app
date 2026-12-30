@@ -527,7 +527,8 @@ elif st.session_state.rol == "admin":
                     supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}", "PATCH", {"deuda_usd": nueva_deuda, "deuda_bs": round(nueva_deuda * t_bcv_ap, 2), "tasa_bcv": t_bcv_ap})
                 rec_nro = f"WEB-{idx+1}-{ref_pg[-4:]}"
                 mto_txt = f"$ {abono_usd:,.2f}" if abono_usd == mto_pg else f"Bs. {mto_pg:,.2f} ($ {abono_usd:,.2f})"
-                supa("pagos_nube", "POST", {"rif": rif_a, "codigo": cod_pg, "recibo": rec_nro, "fecha": fch_pg, "referencia": ref_pg, "monto": abono_usd})
+                try: supa("pagos_nube", "POST", [{"rif": rif_a, "codigo": cod_pg, "recibo": rec_nro, "fecha": fch_pg, "referencia": ref_pg, "monto": abono_usd}])
+                except Exception: pass
                 supa(f"pagos_reportados_nube?{filtro_pg}", "PATCH", {col_est: "APROBADO"})
                 st.rerun()
             if b2.button("❌ Rechazar", key=f"no_{idx}_{ref_pg}", use_container_width=True):
@@ -724,6 +725,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
