@@ -530,6 +530,8 @@ elif st.session_state.rol == "admin":
         opc_edit = {"➕ Registrar Nuevo Inmueble": None}
         for it in inms_actuales:
             opc_edit[f"✏️ Editar: {it.get('codigo')} — {it.get('propietario')}"] = it
+        if st.session_state.pop("limpiar_inm", False): st.session_state["limpiar_inm"] = True; st.session_state["fv"] = st.session_state.get("fv", 0) + 1
+        if st.session_state.get("msg_inm_ok"): st.success(st.session_state.pop("msg_inm_ok"))
         modo_sel = st.selectbox("Acción sobre Inmueble", list(opc_edit.keys()), key="sel_modo_inm")
         it_ed = opc_edit[modo_sel]
         t_hoy = obtener_tasa_bcv_live(930.0)
@@ -705,6 +707,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
