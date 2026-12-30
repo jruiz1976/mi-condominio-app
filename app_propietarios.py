@@ -266,12 +266,7 @@ elif st.session_state.rol == "admin":
                 st.success("Guardado.")
                 st.rerun()
         for it in supa(f"inmuebles_nube?rif=eq.{rif_q}&order=codigo.asc"):
-            ci_it = it.get("codigo", "")
-            col_i1, col_i2 = st.columns([3, 1])
-            col_i1.write(f"**{ci_it}** — {it.get('propietario')} | Debe: **$ {float(it.get('deuda_usd', 0)):,.2f}**")
-            if col_i2.button("🔄 Reset Clave", key=f"rst_i_{ci_it}", use_container_width=True):
-                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(ci_it)}", "PATCH", {"pin": "Temp2026*"})
-                st.info(f"🔑 Clave temporal asignada al inmueble **{ci_it}**: `Temp2026*` (deberá cambiarla al entrar).")
+            st.write(f"**{it.get('codigo')}** — {it.get('propietario')} | Debe: **$ {float(it.get('deuda_usd', 0)):,.2f}**")
     with a3:
         with st.form("f_gs", clear_on_submit=True):
             ct = st.text_input("Categoría").strip()
@@ -370,6 +365,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
