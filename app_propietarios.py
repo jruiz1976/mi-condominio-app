@@ -442,7 +442,7 @@ elif st.session_state.rol == "prop":
             if st.session_state.get("ult_aviso_visto") != ult.get("id"):
                 st.session_state["ult_aviso_visto"] = ult.get("id")
                 st.toast(f"🔔 Aviso: {ult.get('titulo')}", icon="📢")
-                st.audio(generar_timbre_wav(), format="audio/wav", autoplay=True)
+                st.markdown("<style>audio{display:none!important;}</style>", unsafe_allow_html=True); st.audio(generar_timbre_wav(), format="audio/wav", autoplay=True)
             if st.button("✅ Marcar aviso como leído", key=f"leido_{ult.get('id')}"):
                 supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"ultimo_aviso_leido": int(ult.get("id"))})
                 st.session_state.inm["ultimo_aviso_leido"] = int(ult.get("id"))
@@ -550,11 +550,23 @@ elif st.session_state.rol == "admin":
                 st.success("Publicado.")
     with a4:
         with st.form("f_av", clear_on_submit=True):
-            tt = st.text_input("Título").strip()
-            ms = st.text_area("Mensaje").strip()
-            if st.form_submit_button("Enviar Aviso", type="primary") and tt and ms:
-                supa("avisos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "titulo": tt, "mensaje": ms, "urgente": 0}); msg_w = urllib.parse.quote(f"📢 *AVISO {adm.get('nombre')}*\n*{tt}*\n{ms}"); st.link_button("📲 Reenviar también al Grupo de WhatsApp", f"https://wa.me{msg_w}")
-                st.success("Enviado.")
+            tt = st.text_input("Título del Aviso").strip()
+            ms = st.text_area("Mensaje para los vecinos").strip()
+            tg_tok = st.text_input("Token Bot Telegram (Opcional - para que suene en el celular sin abrir la app)", type="password").strip()
+            tg_cid = st.text_input("Chat ID Grupo Telegram (Opcional, Ej: -100123456789)").strip()
+            if st.form_submit_button("Publicar y Notificar Aviso", type="primary", use_container_width=True) and tt and ms:
+                supa("avisos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "titulo": tt, "mensaje": ms, "urgente": 0})
+                if tg_tok and tg_cid:
+                    try:
+                        txt_tg = urllib.parse.quote(f"🚨 AVISO {adm.get('nombre')}\n📌 {tt}\n\n{ms}")
+                        urllib.request.urlopen(f"https://telegram.org{tg_tok}/sendMessage?chat_id={tg_cid}&text={txt_tg}", timeout=6)
+                        st.success("✅ Aviso publicado y enviado con sonido al Telegram de los vecinos.")
+                    except Exception:
+                        st.warning("Aviso guardado en la app, pero revisa el Token/Chat ID de Telegram.")
+                else:
+                    st.success("✅ Aviso publicado en la app.")
+                msg_w = urllib.parse.quote(f"🚨 *AVISO {adm.get('nombre')}*\n*{tt}*\n{ms}")
+                st.link_button("📲 Enviar ahora al Grupo de WhatsApp", f"https://wa.me{msg_w}", use_container_width=True)
 
     with a5:
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
@@ -662,6 +674,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
