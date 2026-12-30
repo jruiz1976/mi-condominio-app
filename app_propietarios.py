@@ -117,14 +117,10 @@ def boton_huella_login():
     <button id="btnLogBio" style="width:100%;padding:12px;background:#16A34A;color:white;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;">
         👆 ENTRAR CON HUELLA DACTILAR
     </button>
-    <a id="lnkEntrarBio" target="_top" style="display:none;width:100%;box-sizing:border-box;text-align:center;padding:12px;margin-top:8px;background:#1D4ED8;color:white;border-radius:8px;font-weight:700;font-size:15px;text-decoration:none;">
-        ✅ HUELLA VERIFICADA — TOCA AQUÍ PARA ENTRAR
-    </a>
     <p id="msgLogBio" style="font-family:sans-serif;font-size:12px;color:#475569;margin:4px 0 0 0;"></p>
     <script>
     document.getElementById('btnLogBio').onclick = async () => {
         const msg = document.getElementById('msgLogBio');
-        const lnk = document.getElementById('lnkEntrarBio');
         const rif = window.parent.localStorage.getItem("condo_bio_rif");
         const cod = window.parent.localStorage.getItem("condo_bio_cod");
         const credId = window.parent.localStorage.getItem("condo_bio_id");
@@ -145,19 +141,20 @@ def boton_huella_login():
                     timeout: 60000
                 }
             });
+            msg.style.color = '#15803D';
+            msg.innerText = "Verificando acceso...";
             const u = new URL(window.parent.location.href);
             u.searchParams.set("bio_rif", rif);
             u.searchParams.set("bio_cod", cod);
-            lnk.href = u.toString();
-            lnk.style.display = "block";
-            lnk.click();
+            window.parent.history.pushState({}, "", u.toString());
+            window.parent.dispatchEvent(new PopStateEvent("popstate"));
         } catch (e) {
             msg.style.color = '#B91C1C';
             msg.innerText = "Huella cancelada o no reconocida.";
         }
     };
     </script>
-    """, height=115)
+    """, height=85)
 def activar_biometria_navegador():
     components.html("""
     <script>
@@ -665,6 +662,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
