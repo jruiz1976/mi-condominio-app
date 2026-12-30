@@ -171,6 +171,20 @@ def activar_biometria_navegador():
     </script>
     """, height=0)
 
+@st.fragment(run_every=15)
+def monitor_tiempo_real_prop(rif_q, cod_q, deuda_mostrada):
+    d_chk = supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}")
+    if d_chk:
+        deuda_ahora = float(d_chk[0].get("deuda_usd") or 0)
+        if round(deuda_ahora, 2) != round(float(deuda_mostrada), 2):
+            st.rerun()
+        leido_db = int(d_chk[0].get("ultimo_aviso_leido") or 0)
+        avs = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=5") if not str(x.get("titulo","")).startswith("[RESET_")]
+        if avs and int(avs[0].get("id") or 0) > leido_db:
+            if st.session_state.get("aviso_vivo_id") != avs[0].get("id"):
+                st.session_state["aviso_vivo_id"] = avs[0].get("id")
+                st.rerun()
+
 def supa(ep, method="GET", data=None, prefer=None):
     url = f"{SUPABASE_URL}/rest/v1/{ep}"
     h = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json"}
@@ -451,7 +465,7 @@ elif st.session_state.rol == "prop":
                 supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"ultimo_aviso_leido": int(ult.get("id"))})
                 st.session_state.inm["ultimo_aviso_leido"] = int(ult.get("id"))
                 st.rerun()
-    lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t1, t2, t3, t4, t5 = st.tabs(["💰 Saldo", "🧾 Pagos", "📊 Gastos", lbl_av, "🔐 PIN"])
+    monitor_tiempo_real_prop(rif_q, cod_q, float(d.get("deuda_usd") or 0)); lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t1, t2, t3, t4, t5 = st.tabs(["💰 Saldo", "🧾 Pagos", "📊 Gastos", lbl_av, "🔐 PIN"])
     with t1:
         t_live = obtener_tasa_bcv_live(d.get("tasa_bcv", 930.0)); d_usd_v = float(d.get("deuda_usd", 0)); d_bs_v = round(d_usd_v * t_live, 2); st.metric("Deuda Actual ($)", f"$ {d_usd_v:,.2f}", f"Bs. {d_bs_v:,.2f} (Tasa BCV: Bs. {t_live:,.2f})")
         if float(d.get("deuda_usd", 0)) <= 0.01:
@@ -482,6 +496,7 @@ elif st.session_state.rol == "prop":
         for g in supa(f"movimientos_nube?rif=eq.{rif_q}&tipo=eq.Egreso&order=id.desc&limit=20"):
             st.write(f"**{g.get('categoria')}** — {g.get('descripcion')} ({g.get('fecha')}) | **{g.get('monto_txt')}**")
     with t4:
+        canal_p = 'mcd_' + hashlib.sha256(str(d.get('rif')).encode()).hexdigest()[:12]; st.info(f'🔔 **Recibe avisos en tu teléfono con la app cerrada (sin grupos):** Suscríbete gratis en la app **ntfy** al canal privado {canal_p} -> [Abrir canal de notificaciones](https://ntfy.sh{canal_p})')
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t5:
@@ -628,6 +643,11 @@ elif st.session_state.rol == "admin":
             ms = st.text_area("Mensaje para los vecinos").strip()
             if st.form_submit_button("Publicar Aviso Oficial", type="primary", use_container_width=True) and tt and ms:
                 supa("avisos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "titulo": tt, "mensaje": ms, "urgente": 0})
+                canal_ntfy = "mcd_" + hashlib.sha256(str(rif_a).encode()).hexdigest()[:12]
+                try:
+                    requests.post(f"https://ntfy.sh{canal_ntfy}", data=ms.encode("utf-8"), headers={"Title": f"AVISO {adm.get('nombre')}: {tt}".encode("latin-1","replace"), "Priority": "high", "Tags": "loudspeaker"}, timeout=5)
+                except Exception:
+                    pass
                 st.success("✅ Aviso oficial publicado en el portal de todos los propietarios.")
     with a5:
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
@@ -735,6 +755,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
