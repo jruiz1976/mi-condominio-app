@@ -144,7 +144,7 @@ def boton_huella_login():
             const u = new URL(window.parent.location.href);
             u.searchParams.set("bio_rif", rif);
             u.searchParams.set("bio_cod", cod);
-            window.parent.location.href = u.toString();
+            window.open(u.toString(), "_top");
         } catch (e) {
             msg.style.color = '#B91C1C';
             msg.innerText = "Detalle: " + e.message;
@@ -659,6 +659,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
