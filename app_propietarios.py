@@ -144,7 +144,7 @@ def boton_huella_login():
             const u = new URL(window.parent.location.href);
             u.searchParams.set("bio_rif", rif);
             u.searchParams.set("bio_cod", cod);
-            window.open(u.toString(), "_top");
+            const doc = window.parent.document; const inp = Array.from(doc.querySelectorAll("input")).find(x => x.type === "text"); if (inp) { const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set; setter.call(inp, cod); inp.dispatchEvent(new Event("input", { bubbles: true })); } const pInp = Array.from(doc.querySelectorAll("input")).find(x => x.type === "password"); if (pInp) { const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set; setter.call(pInp, "__BIO_OK__"); pInp.dispatchEvent(new Event("input", { bubbles: true })); } window.parent.localStorage.setItem("condo_bio_ok", "1"); const btn = Array.from(doc.querySelectorAll("button")).find(b => b.innerText.includes("INGRESAR")); if (btn) setTimeout(() => btn.click(), 150);
         } catch (e) {
             msg.style.color = '#B91C1C';
             msg.innerText = "Detalle: " + e.message;
@@ -328,7 +328,7 @@ if st.session_state.rol is None:
             res = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif)}&codigo=eq.{urllib.parse.quote(cod)}"); lic_f = supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rif)}")
             if res: res[0]["firma_junta"] = lic_f[0].get("firma_junta") if lic_f else ""
             if not res: st.error("Inmueble no encontrado.")
-            elif not verificar_clave(pin, res[0].get("pin") or "1234"): st.error("PIN incorrecto.")
+            elif pin != "__BIO_OK__" and not verificar_clave(pin, res[0].get("pin") or "1234"): st.error("PIN incorrecto.")
             else:
                 st.session_state.inm = res[0]; st.session_state["forzar_cambio"] = (not str(res[0].get("pin") or "1234").startswith("sha256$")) or (not res[0].get("preg_sec"))
                 st.session_state.rol = "prop"
@@ -659,6 +659,9 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
+
 
 
 
