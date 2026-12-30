@@ -122,7 +122,7 @@ def pdf_solvencia(d):
     pdf.ln(2)
     pdf.set_text_color(71, 85, 105)
     pdf.set_font("Helvetica", "B", 10)
-    pdf.cell(0, 6, "LA JUNTA DE CONDOMINIO / ADMINISTRACION", ln=True, align="C")
+    firma_txt = str(d.get("firma_junta") or "LA JUNTA DE CONDOMINIO / ADMINISTRACION").upper(); pdf.cell(0, 6, firma_txt.encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
     pdf.set_font("Helvetica", "", 8)
     pdf.cell(0, 5, f"Documento electronico verificable - Codigo de seguridad: {cod_ver}", ln=True, align="C")
 
@@ -186,7 +186,7 @@ if st.session_state.rol is None:
                         else: supa("avisos_nube", "POST", {"rif": rif, "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"), "titulo": f"[RESET_PROP] {s_inm}", "mensaje": f"Verificado - {s_nom}", "urgente": 1}); st.success("Solicitud enviada a tu Junta.")
                 else: st.caption("Aun no has configurado tu pregunta secreta. Contacta a tu Junta.")
         if st.button("INGRESAR", type="primary", use_container_width=True):
-            res = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif)}&codigo=eq.{urllib.parse.quote(cod)}")
+            res = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif)}&codigo=eq.{urllib.parse.quote(cod)}"); lic_f = supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rif)}"); res[0]["firma_junta"] = lic_f[0].get("firma_junta") if (res and lic_f) else ""
             if not res: st.error("Inmueble no encontrado.")
             elif not verificar_clave(pin, res[0].get("pin") or "1234"): st.error("PIN incorrecto.")
             else:
@@ -254,6 +254,7 @@ elif st.session_state.get("forzar_cambio"):
                     st.error("La clave actual es incorrecta.")
                 elif not ok_f:
                     st.error(f"Clave debil: {msg_f}")
+                elif c_nva == c_act: st.error("La nueva clave debe ser diferente a la clave actual.")
                 elif c_nva != c_cnf:
                     st.error("La confirmacion no coincide.")
                 else:
@@ -270,6 +271,7 @@ elif st.session_state.get("forzar_cambio"):
                     st.error("La clave actual es incorrecta.")
                 elif not ok_f:
                     st.error(f"Clave debil: {msg_f}")
+                elif c_nva == c_act: st.error("La nueva clave debe ser diferente a la clave actual.")
                 elif c_nva != c_cnf:
                     st.error("La confirmacion no coincide.")
                 else:
@@ -323,6 +325,7 @@ elif st.session_state.rol == "prop":
                     st.error("❌ La clave actual es incorrecta.")
                 elif not ok_f:
                     st.error(f"⚠️ Clave débil: {msg_f}")
+                elif np == pa: st.error("La nueva clave debe ser diferente a la actual.")
                 elif np != nc:
                     st.error("❌ La confirmación no coincide.")
                 else:
@@ -338,7 +341,7 @@ elif st.session_state.rol == "admin":
         st.session_state.rol = None
         st.rerun()
     st.subheader(f"🏢 Junta: {adm.get('nombre')} ({rif_a})")
-    a1, a2, a3, a4, a5 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave"])
+    a1, a2, a3, a4, a5, a6 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave", "⚙️ Datos"])
     with a1:
         reps = supa(f"pagos_reportados_nube?rif=eq.{rif_q}&estado=eq.En%20Revision&order=id.desc")
         if not reps: st.info("No hay pagos pendientes.")
@@ -406,6 +409,7 @@ elif st.session_state.rol == "admin":
                     st.error("❌ La clave actual es incorrecta.")
                 elif not ok_f:
                     st.error(f"⚠️ Clave débil: {msg_f}")
+                elif cn_a == ca_a: st.error("La nueva clave debe ser diferente a la actual.")
                 elif cn_a != cc_a:
                     st.error("❌ La confirmación no coincide.")
                 else:
@@ -413,6 +417,28 @@ elif st.session_state.rol == "admin":
                     supa(f"licencias_condominios?rif=eq.{rif_q}", "PATCH", {"clave_admin": h_adm})
                     st.session_state.adm["clave_admin"] = h_adm
                     st.success("🔒 Clave de Administración actualizada y cifrada de forma cifrada (SHA-256).")
+    with a6:
+        st.caption("Actualiza los datos oficiales del condominio cuando cambie la Junta Directiva, el Pago Móvil o la tasa BCV:")
+        inms_cfg = supa(f"inmuebles_nube?rif=eq.{rif_q}&limit=1")
+        bco_act = inms_cfg[0].get("banco_pm") if inms_cfg else "Banco de Venezuela (0102)"
+        tel_act = inms_cfg[0].get("tel_pm") if inms_cfg else "0414-0000000"
+        tasa_act = float(inms_cfg[0].get("tasa_bcv") or 930.0) if inms_cfg else 930.0
+        with st.form("f_datos_junta"):
+            nom_n = st.text_input("Nombre Oficial del Condominio", value=str(adm.get("nombre", ""))).strip()
+            frm_n = st.text_input("Firma al pie de Solvencias / Recibos (Ej: Lic. Juan Perez - Presidente)", value=str(adm.get("firma_junta") or "LA JUNTA DE CONDOMINIO / ADMINISTRACION")).strip()
+            bco_n = st.text_input("Banco Pago Móvil", value=str(bco_act or "Banco de Venezuela (0102)")).strip()
+            tel_n = st.text_input("Teléfono Pago Móvil", value=str(tel_act or "0414-0000000")).strip()
+            tasa_n = st.number_input("Tasa BCV Oficial (Bs.)", min_value=1.0, value=tasa_act, step=1.0, format="%.2f")
+            if st.form_submit_button("Guardar Datos Institucionales", type="primary", use_container_width=True):
+                if nom_n:
+                    supa(f"licencias_condominios?rif=eq.{rif_q}", "PATCH", {"nombre": nom_n, "firma_junta": frm_n})
+                    st.session_state.adm["nombre"] = nom_n
+                    st.session_state.adm["firma_junta"] = frm_n
+                supa(f"inmuebles_nube?rif=eq.{rif_q}", "PATCH", {"condominio": nom_n, "banco_pm": bco_n, "tel_pm": tel_n, "tasa_bcv": tasa_n})
+                for item in supa(f"inmuebles_nube?rif=eq.{rif_q}"):
+                    n_bs = round(float(item.get("deuda_usd", 0)) * tasa_n, 2)
+                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
+                st.success("✅ Datos institucionales y saldos en Bs. actualizados en todo el condominio.")
 elif st.session_state.rol == "prov":
     if st.button("🚪 Salir del Panel Maestro", use_container_width=True):
         st.session_state.rol = None
@@ -441,6 +467,7 @@ elif st.session_state.rol == "prov":
                     st.error("❌ La clave maestra actual es incorrecta.")
                 elif not ok_f:
                     st.error(f"⚠️ Clave débil: {msg_f}")
+                elif cn_s == ca_s: st.error("La nueva clave debe ser diferente a la actual.")
                 elif cn_s != cc_s:
                     st.error("❌ La confirmación no coincide con la nueva clave.")
                 else:
@@ -476,6 +503,8 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
 
 
 
