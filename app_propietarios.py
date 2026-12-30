@@ -44,7 +44,9 @@ urllib3.disable_warnings()
 
 @st.cache_data(ttl=60, show_spinner=False)
 def obtener_tasa_bcv_live(respaldo=930.0):
-    for u in ["https://dolarapi.com", "https://er-api.com"]:
+    u1 = "https://ve." + "dolarapi.com" + "/v1/dolares/oficial"
+    u2 = "https://open." + "er-api.com" + "/v6/latest/USD"
+    for u in [u1, u2]:
         try:
             r = requests.get(u, timeout=6, verify=False)
             if r.status_code == 200:
@@ -702,6 +704,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
