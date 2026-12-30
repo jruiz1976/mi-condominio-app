@@ -526,17 +526,54 @@ elif st.session_state.rol == "admin":
                 supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(c_sol)}", "PATCH", {"pin": "Temp2026*"})
                 supa(f"avisos_nube?id=eq.{sp['id']}", "DELETE")
                 st.rerun()
+        inms_actuales = supa(f"inmuebles_nube?rif=eq.{rif_q}&order=codigo.asc")
+        opc_edit = {"➕ Registrar Nuevo Inmueble": None}
+        for it in inms_actuales:
+            opc_edit[f"✏️ Editar: {it.get('codigo')} — {it.get('propietario')}"] = it
+        modo_sel = st.selectbox("Acción sobre Inmueble", list(opc_edit.keys()), key="sel_modo_inm")
+        it_ed = opc_edit[modo_sel]
+        t_hoy = obtener_tasa_bcv_live(930.0)
+
         with st.form("f_inm", clear_on_submit=True):
-            ci = st.text_input("Código Inmueble").strip().upper()
-            pi = st.text_input("Propietario").strip()
-            du = st.number_input("Deuda ($)", min_value=0.0, step=1.0)
-            tb = st.number_input("Tasa BCV", min_value=1.0, value=930.0)
-            if st.form_submit_button("Guardar Inmueble", type="primary") and ci and pi:
-                supa("inmuebles_nube", "POST", [{"rif": rif_a, "condominio": adm.get("nombre"), "codigo": ci, "propietario": pi, "deuda_usd": du, "deuda_bs": round(du*tb, 2), "tasa_bcv": tb, "pin": "1234"}], prefer="resolution=merge-duplicates")
-                st.success("Guardado.")
-                st.rerun()
-        for it in supa(f"inmuebles_nube?rif=eq.{rif_q}&order=codigo.asc"):
-            st.write(f"**{it.get('codigo')}** — {it.get('propietario')} | Debe: **$ {float(it.get('deuda_usd', 0)):,.2f}**")
+            ci = st.text_input("Código Inmueble (Ej: 24-B)", value=str(it_ed.get("codigo", "")) if it_ed else "", disabled=bool(it_ed)).strip().upper()
+            pi = st.text_input("Nombre del Propietario", value=str(it_ed.get("propietario", "")) if it_ed else "").strip()
+            tl = st.text_input("Teléfono del Propietario (Ej: 0414-0000000)", value=str(it_ed.get("telefono") or "") if it_ed else "").strip()
+            du = st.number_input("Deuda Actual ($)", min_value=0.0, value=float(it_ed.get("deuda_usd", 0.0)) if it_ed else 0.0, step=1.0)
+            tb = st.number_input("Tasa BCV (Bs.)", min_value=1.0, value=float(t_hoy), step=1.0)
+            reiniciar_clv = st.checkbox("Nuevo propietario (asignar clave temporal Temp2026* para primer ingreso)", value=False) if it_ed else False
+
+            if st.form_submit_button("💾 Guardar Cambios del Inmueble", type="primary", use_container_width=True):
+                cod_final = str(it_ed.get("codigo")) if it_ed else ci
+                if cod_final and pi:
+                    payload = {
+                        "rif": rif_a,
+                        "condominio": adm.get("nombre"),
+                        "codigo": cod_final,
+                        "propietario": pi,
+                        "telefono": tl,
+                        "deuda_usd": du,
+                        "deuda_bs": round(du * tb, 2),
+                        "tasa_bcv": tb
+                    }
+                    if not it_ed:
+                        payload["pin"] = "Temp2026*"
+                        supa("inmuebles_nube", "POST", [payload], prefer="resolution=merge-duplicates")
+                        st.success(f"✅ Inmueble {cod_final} creado (Clave temporal: Temp2026*).")
+                    else:
+                        if reiniciar_clv:
+                            payload["pin"] = "Temp2026*"
+                            payload["preg_sec"] = None
+                            payload["resp_sec"] = None
+                        supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_final)}", "PATCH", payload)
+                        st.success(f"✅ Inmueble {cod_final} actualizado correctamente.")
+                    st.rerun()
+                else:
+                    st.error("Completa el código de inmueble y el nombre del propietario.")
+
+        st.divider()
+        for it in inms_actuales:
+            tel_show = f" | 📞 {it.get('telefono')}" if it.get("telefono") else ""
+            st.write(f"**{it.get('codigo')}** — {it.get('propietario')}{tel_show} | Debe: **$ {float(it.get('deuda_usd', 0)):,.2f}**")
         with st.expander("🔑 Reseteo Manual por Olvido Total (Verificar identidad primero)"):
             st.caption("Usa esta opción solo si el propietario olvidó su clave y su pregunta secreta, previa verificación de identidad.")
             inms_lst = supa(f"inmuebles_nube?rif=eq.{rif_q}&order=codigo.asc")
@@ -668,6 +705,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
