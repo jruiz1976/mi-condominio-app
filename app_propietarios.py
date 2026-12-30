@@ -555,14 +555,13 @@ elif st.session_state.rol == "admin":
                 supa("movimientos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "tipo": "Egreso", "categoria": ct, "descripcion": ds, "monto_txt": mt, "referencia": "S/R", "inmueble": "GENERAL", "nro_recibo": "-"})
                 st.success("Publicado.")
     with a4:
+        st.caption("Publica comunicados oficiales. Todos los propietarios recibirán una alerta sonora y visual al ingresar a su cuenta.")
         with st.form("f_av", clear_on_submit=True):
             tt = st.text_input("Título del Aviso").strip()
             ms = st.text_area("Mensaje para los vecinos").strip()
-            if st.form_submit_button("Publicar Aviso", type="primary", use_container_width=True) and tt and ms:
+            if st.form_submit_button("Publicar Aviso Oficial", type="primary", use_container_width=True) and tt and ms:
                 supa("avisos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "titulo": tt, "mensaje": ms, "urgente": 0})
-                st.success("✅ Aviso publicado en el portal de todos los propietarios.")
-                msg_w = urllib.parse.quote(f"🚨 *AVISO {adm.get('nombre')}*\n*{tt}*\n{ms}")
-                st.link_button("📲 Enviar ahora al Grupo de WhatsApp", f"https://wa.me{msg_w}", use_container_width=True)
+                st.success("✅ Aviso oficial publicado en el portal de todos los propietarios.")
     with a5:
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
         with st.form("f_clv_adm", clear_on_submit=True):
@@ -669,6 +668,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
