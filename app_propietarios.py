@@ -198,7 +198,7 @@ def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado, benef="
     pdf = FPDF()
     pdf.add_page()
     pdf.set_draw_color(29, 78, 216)
-    pdf.rect(10, 8, 190, 132)
+    pdf.rect(10, 8, 190, 140)
     pdf.set_fill_color(15, 23, 42)
     pdf.rect(10, 8, 190, 22, "F")
     pdf.set_text_color(255, 255, 255)
@@ -207,7 +207,7 @@ def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado, benef="
     pdf.cell(0, 6, str(condo).upper().encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
     pdf.set_font("Helvetica", "", 8)
     pdf.cell(0, 5, f"RIF: {rif}   |   COMPROBANTE OFICIAL DE PAGO Y EGRESO", ln=True, align="C")
-    pdf.ln(7)
+    pdf.set_y(35)
     pdf.set_text_color(30, 41, 59)
     pdf.set_font("Helvetica", "B", 10)
     pdf.cell(0, 6, f"Fecha: {fecha}     |     Factura / Ref: {ref or 'S/N'}", ln=True)
@@ -220,7 +220,7 @@ def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado, benef="
     pdf.set_fill_color(241, 245, 249)
     pdf.set_font("Helvetica", "B", 11)
     pdf.cell(0, 9, f"  MONTO PAGADO: {monto_txt}", ln=True, fill=True)
-    pdf.ln(16)
+    pdf.ln(22)
     pdf.set_draw_color(100, 116, 139)
     pdf.line(22, pdf.get_y(), 92, pdf.get_y())
     pdf.line(118, pdf.get_y(), 188, pdf.get_y())
@@ -764,7 +764,7 @@ elif st.session_state.rol == "admin":
                 else:
                     st.error("Escribe la descripción y un monto mayor a cero.")
 
-        if st.session_state.get("ult_gasto_pdf"):
+        if False:
             ug = st.session_state["ult_gasto_pdf"]
             st.download_button("📄 Descargar Comprobante de Egreso (PDF)", data=pdf_gasto(*ug), file_name=f"Egreso_{ug[2].replace('/','-')}.pdf", mime="application/pdf", use_container_width=True)
 
@@ -937,6 +937,8 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
 
 
 
