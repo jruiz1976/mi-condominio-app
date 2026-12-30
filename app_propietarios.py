@@ -558,22 +558,11 @@ elif st.session_state.rol == "admin":
         with st.form("f_av", clear_on_submit=True):
             tt = st.text_input("Título del Aviso").strip()
             ms = st.text_area("Mensaje para los vecinos").strip()
-            tg_tok = st.text_input("Token Bot Telegram (Opcional - para que suene en el celular sin abrir la app)", type="password").strip()
-            tg_cid = st.text_input("Chat ID Grupo Telegram (Opcional, Ej: -100123456789)").strip()
-            if st.form_submit_button("Publicar y Notificar Aviso", type="primary", use_container_width=True) and tt and ms:
+            if st.form_submit_button("Publicar Aviso", type="primary", use_container_width=True) and tt and ms:
                 supa("avisos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "titulo": tt, "mensaje": ms, "urgente": 0})
-                if tg_tok and tg_cid:
-                    try:
-                        txt_tg = urllib.parse.quote(f"🚨 AVISO {adm.get('nombre')}\n📌 {tt}\n\n{ms}")
-                        urllib.request.urlopen(f"https://telegram.org{tg_tok}/sendMessage?chat_id={tg_cid}&text={txt_tg}", timeout=6)
-                        st.success("✅ Aviso publicado y enviado con sonido al Telegram de los vecinos.")
-                    except Exception:
-                        st.warning("Aviso guardado en la app, pero revisa el Token/Chat ID de Telegram.")
-                else:
-                    st.success("✅ Aviso publicado en la app.")
+                st.success("✅ Aviso publicado en el portal de todos los propietarios.")
                 msg_w = urllib.parse.quote(f"🚨 *AVISO {adm.get('nombre')}*\n*{tt}*\n{ms}")
                 st.link_button("📲 Enviar ahora al Grupo de WhatsApp", f"https://wa.me{msg_w}", use_container_width=True)
-
     with a5:
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
         with st.form("f_clv_adm", clear_on_submit=True):
@@ -680,6 +669,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
