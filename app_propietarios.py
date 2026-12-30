@@ -49,31 +49,112 @@ def supa(ep, method="GET", data=None, prefer=None):
         return json.loads(raw) if raw else []
 
 def pdf_solvencia(d):
+    condo = str(d.get("condominio", "CONDOMINIO")).upper()
+    rif = str(d.get("rif", "")).upper()
+    cod = str(d.get("codigo", "")).upper()
+    prop = str(d.get("propietario", "")).upper()
+    emision = datetime.now().strftime("%d/%m/%Y %I:%M %p")
+    cod_ver = hashlib.sha256(f"{rif}{cod}{emision}".encode()).hexdigest()[:12].upper()
+
     pdf = FPDF()
     pdf.add_page()
-    pdf.set_font("Helvetica", "B", 15)
-    pdf.cell(0, 12, str(d.get("condominio", "")).encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
-    pdf.cell(0, 10, "CONSTANCIA DE SOLVENCIA", ln=True, align="C")
-    pdf.ln(8)
+    pdf.set_draw_color(29, 78, 216)
+    pdf.set_line_width(0.8)
+    pdf.rect(8, 8, 194, 281)
+    pdf.set_line_width(0.2)
+    pdf.rect(10, 10, 190, 277)
+
+    pdf.set_fill_color(15, 23, 42)
+    pdf.rect(10, 10, 190, 36, "F")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_y(16)
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 9, condo.encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 7, f"RIF / IDENTIFICADOR: {rif}   |   JUNTA DE CONDOMINIO", ln=True, align="C")
+
+    pdf.ln(18)
+    pdf.set_text_color(29, 78, 216)
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 10, "CONSTANCIA DE SOLVENCIA ADMINISTRATIVA", ln=True, align="C")
+    pdf.set_draw_color(203, 213, 225)
+    pdf.line(40, pdf.get_y() + 2, 170, pdf.get_y() + 2)
+
+    pdf.ln(12)
+    pdf.set_fill_color(241, 245, 249)
+    pdf.set_draw_color(203, 213, 225)
+    pdf.rect(20, pdf.get_y(), 170, 28, "DF")
+    pdf.set_xy(25, pdf.get_y() + 4)
+    pdf.set_text_color(30, 41, 59)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(0, 7, f"INMUEBLE / PARCELA:  {cod}".encode("latin-1", "replace").decode("latin-1"), ln=True)
+    pdf.set_x(25)
+    pdf.cell(0, 7, f"PROPIETARIO TITULAR:  {prop}".encode("latin-1", "replace").decode("latin-1"), ln=True)
+    pdf.set_x(25)
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 6, f"FECHA DE EMISION:  {emision}   |   SALDO PENDIENTE:  $ 0,00 (Bs. 0,00)", ln=True)
+
+    pdf.ln(14)
+    pdf.set_x(20)
+    pdf.set_text_color(30, 41, 59)
     pdf.set_font("Helvetica", "", 12)
-    txt = f"Se hace constar que el inmueble {d.get('codigo')} ({d.get('propietario')}) se encuentra SOLVENTE al {datetime.now().strftime('%d/%m/%Y')} con saldo $ 0,00."
-    pdf.multi_cell(0, 8, txt.encode("latin-1", "replace").decode("latin-1"))
+    cuerpo = (
+        f"Por medio de la presente, la Junta de Condominio y Administracion de {condo} ({rif}) "
+        f"hace constar formalmente que el inmueble identificado como {cod}, registrado a nombre de "
+        f"{prop}, se encuentra a la fecha de emision del presente documento TOTALMENTE SOLVENTE "
+        f"en el pago de sus cuotas ordinarias y extraordinarias de condominio."
+    )
+    pdf.multi_cell(170, 8, cuerpo.encode("latin-1", "replace").decode("latin-1"), align="J")
+
+    pdf.ln(14)
+    pdf.set_fill_color(220, 252, 231)
+    pdf.set_draw_color(22, 163, 74)
+    pdf.set_line_width(0.6)
+    pdf.rect(45, pdf.get_y(), 120, 18, "DF")
+    pdf.set_xy(45, pdf.get_y() + 4)
+    pdf.set_text_color(21, 128, 61)
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.cell(120, 10, "ESTADO VERIFICADO: SOLVENTE", align="C", ln=True)
+
+    pdf.ln(28)
+    pdf.set_draw_color(100, 116, 139)
+    pdf.line(65, pdf.get_y(), 145, pdf.get_y())
+    pdf.ln(2)
+    pdf.set_text_color(71, 85, 105)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(0, 6, "LA JUNTA DE CONDOMINIO / ADMINISTRACION", ln=True, align="C")
+    pdf.set_font("Helvetica", "", 8)
+    pdf.cell(0, 5, f"Documento electronico verificable - Codigo de seguridad: {cod_ver}", ln=True, align="C")
+
     out = pdf.output()
     return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
 
 def pdf_recibo(condo, rif, cod, prop, rec, fecha, ref, monto):
     pdf = FPDF()
     pdf.add_page()
+    pdf.set_fill_color(15, 23, 42)
+    pdf.rect(0, 0, 210, 34, "F")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_y(10)
+    pdf.set_font("Helvetica", "B", 15)
+    pdf.cell(0, 8, str(condo).upper().encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 7, f"RIF: {rif}   |   COMPROBANTE OFICIAL DE PAGO", ln=True, align="C")
+    pdf.ln(14)
+    pdf.set_text_color(30, 41, 59)
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.cell(0, 9, f"Recibo Nro: {rec}     |     Fecha: {fecha}", ln=True)
+    pdf.set_font("Helvetica", "", 11)
+    pdf.cell(0, 8, f"Inmueble: {cod}", ln=True)
+    pdf.cell(0, 8, f"Propietario: {str(prop).encode('latin-1', 'replace').decode('latin-1')}", ln=True)
+    pdf.cell(0, 8, f"Referencia Bancaria: {ref}", ln=True)
+    pdf.ln(6)
+    pdf.set_fill_color(220, 252, 231)
+    pdf.set_text_color(21, 128, 61)
     pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 12, f"{condo} ({rif})".encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
-    pdf.set_font("Helvetica", "", 12)
-    pdf.cell(0, 9, f"Recibo: {rec} | Fecha: {fecha} | Ref: {ref}", ln=True)
-    pdf.cell(0, 9, f"Inmueble: {cod} | Propietario: {str(prop).encode('latin-1', 'replace').decode('latin-1')}", ln=True)
-    pdf.set_font("Helvetica", "B", 13)
-    pdf.cell(0, 12, f"MONTO PAGADO: {monto}", ln=True)
+    pdf.cell(0, 12, f"  MONTO ABONADO: {monto}", ln=True, fill=True)
     out = pdf.output()
     return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
-
 for k in ("rol", "inm", "adm"):
     if k not in st.session_state: st.session_state[k] = None
 
@@ -109,7 +190,7 @@ if st.session_state.rol is None:
             if not res: st.error("Inmueble no encontrado.")
             elif not verificar_clave(pin, res[0].get("pin") or "1234"): st.error("PIN incorrecto.")
             else:
-                st.session_state.inm = res[0]; st.session_state["forzar_cambio"] = not str(res[0].get("pin") or "1234").startswith("sha256$")
+                st.session_state.inm = res[0]; st.session_state["forzar_cambio"] = (not str(res[0].get("pin") or "1234").startswith("sha256$")) or (not res[0].get("preg_sec"))
                 st.session_state.rol = "prop"
                 st.rerun()
     elif rol == "🏢 Junta / Administración":
@@ -127,7 +208,7 @@ if st.session_state.rol is None:
                         st.error("Ingresa tu nombre y teléfono.")
         if st.button("ENTRAR COMO ADMINISTRACIÓN", type="primary", use_container_width=True):
             if sel and verificar_clave(clv, sel.get("clave_admin") or "admin1234"):
-                st.session_state.adm = sel; st.session_state["forzar_cambio"] = not str(sel.get("clave_admin") or "admin1234").startswith("sha256$")
+                st.session_state.adm = sel; st.session_state["forzar_cambio"] = (not str(sel.get("clave_admin") or "admin1234").startswith("sha256$")) or (not sel.get("preg_sec"))
                 st.session_state.rol = "admin"
                 st.rerun()
             else: st.error("Clave incorrecta.")
@@ -380,6 +461,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
