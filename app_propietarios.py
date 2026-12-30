@@ -534,7 +534,7 @@ elif st.session_state.rol == "admin":
         it_ed = opc_edit[modo_sel]
         t_hoy = obtener_tasa_bcv_live(930.0)
 
-        with st.form("f_inm", clear_on_submit=True):
+        with st.form(f"f_inm_{st.session_state.get('form_inm_v', 0)}", clear_on_submit=True):
             ci = st.text_input("Código Inmueble (Ej: 24-B)", value=str(it_ed.get("codigo", "")) if it_ed else "", disabled=bool(it_ed)).strip().upper()
             pi = st.text_input("Nombre del Propietario", value=str(it_ed.get("propietario", "")) if it_ed else "").strip()
             tl = st.text_input("Teléfono del Propietario (Ej: 0414-0000000)", value=str(it_ed.get("telefono") or "") if it_ed else "").strip()
@@ -705,6 +705,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
