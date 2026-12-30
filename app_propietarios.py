@@ -263,6 +263,12 @@ def calcular_contabilidad(rif_str, tasa):
     cxc_usd = round(sum(float(x.get("deuda_usd") or 0) for x in supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif_u)}")), 2)
     return ing_usd, egr_usd, round(ing_usd - egr_usd, 2), cxc_usd, movs, por_mes
 
+def graficar_mensual(d_m):
+    import pandas as pd
+    ms = {"01":"01-Ene","02":"02-Feb","03":"03-Mar","04":"04-Abr","05":"05-May","06":"06-Jun","07":"07-Jul","08":"08-Ago","09":"09-Sep","10":"10-Oct","11":"11-Nov","12":"12-Dic"}
+    fl = { (f"{ms.get(k[:2],k[:2])} {k[3:]}" if len(k)==7 else k): d_m[k] for k in sorted(d_m.keys(), key=lambda x: (x[3:7]+x[0:2]) if len(x)==7 else x) }
+    st.bar_chart(pd.DataFrame.from_dict(fl, orient="index"), color=["#16A34A", "#DC2626"])
+
 def pdf_solvencia(d):
     condo = str(d.get("condominio", "CONDOMINIO")).upper()
     rif = str(d.get("rif", "")).upper()
@@ -920,6 +926,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
