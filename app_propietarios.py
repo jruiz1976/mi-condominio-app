@@ -79,15 +79,16 @@ def boton_huella_registro(rif, cod):
     <button id="btnRegBio" style="width:100%;padding:12px;background:#0F172A;color:white;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;">
         👆 Vincular Huella Dactilar de este Teléfono
     </button>
-    <p id="msgBio" style="font-family:sans-serif;font-size:13px;color:#15803D;margin-top:8px;"></p>
+    <p id="msgBio" style="font-family:sans-serif;font-size:13px;color:#15803D;margin-top:8px;line-height:1.3;"></p>
     <script>
     document.getElementById('btnRegBio').onclick = async () => {{
         const msg = document.getElementById('msgBio');
         try {{
-            if (!window.PublicKeyCredential) {{ msg.style.color='#B91C1C'; msg.innerText='Tu navegador no soporta huella biométrica.'; return; }}
+            const nav = window.parent.navigator || navigator;
+            if (!nav.credentials) {{ msg.style.color='#B91C1C'; msg.innerText='Tu navegador no soporta huella biométrica.'; return; }}
             const challenge = new Uint8Array(32); window.crypto.getRandomValues(challenge);
             const userId = new TextEncoder().encode("{rif}_{cod}");
-            const cred = await navigator.credentials.create({{
+            const cred = await nav.credentials.create({{
                 publicKey: {{
                     challenge,
                     rp: {{ name: "Mi Condominio Digital" }},
@@ -101,21 +102,22 @@ def boton_huella_registro(rif, cod):
             window.parent.localStorage.setItem("condo_bio_rif", "{rif}");
             window.parent.localStorage.setItem("condo_bio_cod", "{cod}");
             window.parent.localStorage.setItem("condo_bio_id", credId);
-            msg.innerText = "✅ ¡Huella vinculada! La próxima vez usa 'Entrar con Huella Dactilar' en el inicio.";
+            msg.style.color = '#15803D';
+            msg.innerText = "✅ ¡Huella vinculada! La próxima vez usa el botón verde en el inicio.";
         }} catch (e) {{
             msg.style.color = '#B91C1C';
-            msg.innerText = "No se pudo registrar la huella: " + e.message;
+            msg.innerText = "Error: " + e.message;
         }}
     }};
     </script>
-    """, height=95)
+    """, height=125)
 
 def boton_huella_login():
     components.html("""
     <button id="btnLogBio" style="width:100%;padding:12px;background:#16A34A;color:white;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;margin-bottom:6px;">
         👆 ENTRAR CON HUELLA DACTILAR
     </button>
-    <p id="msgLogBio" style="font-family:sans-serif;font-size:12px;color:#475569;margin:2px 0 0 0;"></p>
+    <p id="msgLogBio" style="font-family:sans-serif;font-size:12px;color:#475569;margin:2px 0 0 0;line-height:1.3;"></p>
     <script>
     document.getElementById('btnLogBio').onclick = async () => {
         const msg = document.getElementById('msgLogBio');
@@ -128,9 +130,10 @@ def boton_huella_login():
             return;
         }
         try {
+            const nav = window.parent.navigator || navigator;
             const challenge = new Uint8Array(32); window.crypto.getRandomValues(challenge);
             const rawId = Uint8Array.from(atob(credId), c => c.charCodeAt(0));
-            await navigator.credentials.get({
+            await nav.credentials.get({
                 publicKey: {
                     challenge,
                     allowCredentials: [{ type: "public-key", id: rawId }],
@@ -144,12 +147,11 @@ def boton_huella_login():
             window.parent.location.href = u.toString();
         } catch (e) {
             msg.style.color = '#B91C1C';
-            msg.innerText = "Huella cancelada o no reconocida.";
+            msg.innerText = "Detalle: " + e.message;
         }
     };
     </script>
-    """, height=82)
-
+    """, height=95)
 def activar_biometria_navegador():
     components.html("""
     <script>
@@ -431,14 +433,16 @@ elif st.session_state.rol == "prop":
     avisos_pub = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]
     if avisos_pub:
         ult = avisos_pub[0]
-        if st.session_state.get("aviso_cerrado_id") != ult.get("id"):
+        leido_db = int(d.get("ultimo_aviso_leido") or 0)
+        if int(ult.get("id") or 0) > leido_db:
             st.warning(f"🚨 **AVISO DE LA JUNTA ({ult.get('fecha')}): {ult.get('titulo')}** — {ult.get('mensaje')}")
             if st.session_state.get("ult_aviso_visto") != ult.get("id"):
                 st.session_state["ult_aviso_visto"] = ult.get("id")
                 st.toast(f"🔔 Aviso: {ult.get('titulo')}", icon="📢")
                 st.audio(generar_timbre_wav(), format="audio/wav", autoplay=True)
             if st.button("✅ Marcar aviso como leído", key=f"leido_{ult.get('id')}"):
-                st.session_state["aviso_cerrado_id"] = ult.get("id")
+                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"ultimo_aviso_leido": int(ult.get("id"))})
+                st.session_state.inm["ultimo_aviso_leido"] = int(ult.get("id"))
                 st.rerun()
     lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t1, t2, t3, t4, t5 = st.tabs(["💰 Saldo", "🧾 Pagos", "📊 Gastos", lbl_av, "🔐 PIN"])
     with t1:
@@ -464,6 +468,7 @@ elif st.session_state.rol == "prop":
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t5:
+        boton_huella_registro(d['rif'], d['codigo'])
         boton_huella_registro(d['rif'], d['codigo'])
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
         with st.form("f_pn", clear_on_submit=True):
@@ -654,6 +659,9 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
+
 
 
 
