@@ -239,6 +239,30 @@ def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado, benef="
     pdf.cell(95, 5, f"Fecha: {fecha}", align="C", ln=True)
     out = pdf.output()
     return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
+def calcular_contabilidad(rif_str, tasa):
+    ing_usd, egr_usd, movs, por_mes, rif_u = 0.0, 0.0, [], {}, str(rif_str).strip().upper()
+    for pr in supa("pagos_reportados_nube"):
+        if str(pr.get("rif") or pr.get("rif_condominio") or "").strip().upper() == rif_u and str(pr.get("estado") or pr.get("estatus") or "").strip().upper() == "APROBADO":
+            m_v, c_v, f_s = float(pr.get("monto") or 0), str(pr.get("cuenta") or ""), str(pr.get("fecha") or "")
+            u_v = m_v if ("$" in c_v or "USD" in c_v.upper() or "DIVISA" in c_v.upper() or "ZELLE" in c_v.upper()) else round(m_v / tasa, 2)
+            ing_usd = round(ing_usd + u_v, 2); mk = f_s[3:10] if len(f_s) >= 10 else "Actual"
+            por_mes.setdefault(mk, {"Ingresos ($)": 0.0, "Egresos ($)": 0.0}); por_mes[mk]["Ingresos ($)"] = round(por_mes[mk]["Ingresos ($)"] + u_v, 2)
+            movs.append(("INGRESO", f_s, f"Pago {pr.get('codigo','')} (Ref: {pr.get('referencia','')})", u_v))
+    for gs in supa("gastos_nube"):
+        if str(gs.get("rif") or gs.get("rif_condominio") or "").strip().upper() == rif_u:
+            m_txt, f_s, u_g = str(gs.get("monto") or ""), str(gs.get("fecha") or ""), 0.0
+            if "($ " in m_txt:
+                try: u_g = float(m_txt.split("($ ")[1].split(")")[0].replace(",", ""))
+                except Exception: u_g = 0.0
+            else:
+                try: u_g = round(float("".join(ch for ch in m_txt if ch.isdigit() or ch == ".")) / tasa, 2)
+                except Exception: u_g = 0.0
+            egr_usd = round(egr_usd + u_g, 2); mk = f_s[3:10] if len(f_s) >= 10 else "Actual"
+            por_mes.setdefault(mk, {"Ingresos ($)": 0.0, "Egresos ($)": 0.0}); por_mes[mk]["Egresos ($)"] = round(por_mes[mk]["Egresos ($)"] + u_g, 2)
+            movs.append(("EGRESO", f_s, f"{gs.get('categoria','')}: {gs.get('descripcion','')}", u_g))
+    cxc_usd = round(sum(float(x.get("deuda_usd") or 0) for x in supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif_u)}")), 2)
+    return ing_usd, egr_usd, round(ing_usd - egr_usd, 2), cxc_usd, movs, por_mes
+
 def pdf_solvencia(d):
     condo = str(d.get("condominio", "CONDOMINIO")).upper()
     rif = str(d.get("rif", "")).upper()
@@ -896,6 +920,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
