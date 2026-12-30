@@ -39,19 +39,19 @@ SUPABASE_URL = "https://" + "atlyxdywhmrvlaihjyfj" + ".supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bHl4ZHl3aG1ydmxhaWhqeWZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTYxNzMsImV4cCI6MjExMTU3MjE3M30.680mx_Ki-3SkQfIr389V8PGO7-N1wHI7UivzV_leS2k"
 CLAVE_PROVEEDOR = "CONDOMINIO_VE_2026_JRUIZ"
 
-@st.cache_data(ttl=900, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def obtener_tasa_bcv_live(respaldo=930.0):
-    try:
-        req = urllib.request.Request("https://dolarapi.com", headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=5) as r:
-            data = json.loads(r.read().decode("utf-8"))
-            val = float(data.get("promedio") or data.get("venta") or 0)
-            if val > 1:
-                return round(val, 2)
-    except Exception:
-        pass
+    for url_api in ["https://dolarapi.com", "https://pydolarve.org"]:
+        try:
+            req = urllib.request.Request(url_api, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                data = json.loads(r.read().decode("utf-8"))
+                val = float(data.get("promedio") or data.get("price") or data.get("venta") or 0)
+                if val > 1:
+                    return round(val, 2)
+        except Exception:
+            pass
     return float(respaldo or 930.0)
-
 import io, wave, struct, math
 
 @st.cache_data(show_spinner=False)
@@ -392,7 +392,7 @@ elif st.session_state.get("forzar_cambio"):
             if len(r_sec) < 3:
                 st.error("Escribe una respuesta secreta de al menos 3 caracteres.")
             elif st.session_state.rol == "prop":
-                d = st.session_state.inm
+                d_fresh = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(st.session_state.inm['rif'])}&codigo=eq.{urllib.parse.quote(st.session_state.inm['codigo'])}"); d = d_fresh[0] if d_fresh else st.session_state.inm
                 if not verificar_clave(c_act, d.get("pin") or "1234"):
                     st.error("La clave actual es incorrecta.")
                 elif not ok_f:
@@ -426,7 +426,7 @@ elif st.session_state.get("forzar_cambio"):
                     st.session_state["forzar_cambio"] = False
                     st.rerun()
 elif st.session_state.rol == "prop":
-    d = st.session_state.inm
+    d_fresh = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(st.session_state.inm['rif'])}&codigo=eq.{urllib.parse.quote(st.session_state.inm['codigo'])}"); d = d_fresh[0] if d_fresh else st.session_state.inm
     rif_q = urllib.parse.quote(d["rif"])
     cod_q = urllib.parse.quote(d["codigo"])
     if st.button("🚪 Cerrar Sesión", use_container_width=True):
@@ -674,6 +674,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
