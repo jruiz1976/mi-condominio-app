@@ -39,6 +39,19 @@ SUPABASE_URL = "https://" + "atlyxdywhmrvlaihjyfj" + ".supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bHl4ZHl3aG1ydmxhaWhqeWZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTYxNzMsImV4cCI6MjExMTU3MjE3M30.680mx_Ki-3SkQfIr389V8PGO7-N1wHI7UivzV_leS2k"
 CLAVE_PROVEEDOR = "CONDOMINIO_VE_2026_JRUIZ"
 
+@st.cache_data(ttl=900, show_spinner=False)
+def obtener_tasa_bcv_live(respaldo=930.0):
+    try:
+        req = urllib.request.Request("https://dolarapi.com", headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            data = json.loads(r.read().decode("utf-8"))
+            val = float(data.get("promedio") or data.get("venta") or 0)
+            if val > 1:
+                return round(val, 2)
+    except Exception:
+        pass
+    return float(respaldo or 930.0)
+
 def supa(ep, method="GET", data=None, prefer=None):
     url = f"{SUPABASE_URL}/rest/v1/{ep}"
     h = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json"}
@@ -290,9 +303,17 @@ elif st.session_state.rol == "prop":
         st.session_state.rol = None
         st.rerun()
     st.subheader(f"🏠 {d.get('condominio')} - Inmueble {d.get('codigo')}")
-    t1, t2, t3, t4, t5 = st.tabs(["💰 Saldo", "🧾 Pagos", "📊 Gastos", "📢 Avisos", "🔐 PIN"])
+    avisos_pub = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]
+    if avisos_pub:
+        ult = avisos_pub[0]
+        st.warning(f"🚨 **AVISO DE LA JUNTA ({ult.get('fecha')}): {ult.get('titulo')}** — {ult.get('mensaje')}")
+        if st.session_state.get("ult_aviso_visto") != ult.get("id"):
+            st.session_state["ult_aviso_visto"] = ult.get("id")
+            st.toast(f"🔔 Aviso: {ult.get('titulo')}", icon="📢")
+            st.markdown('<audio autoplay><source src="https://google.com" type="audio/ogg"></audio>', unsafe_allow_html=True)
+    lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t1, t2, t3, t4, t5 = st.tabs(["💰 Saldo", "🧾 Pagos", "📊 Gastos", lbl_av, "🔐 PIN"])
     with t1:
-        st.metric("Deuda Actual ($)", f"$ {float(d.get('deuda_usd', 0)):,.2f}", f"Bs. {float(d.get('deuda_bs', 0)):,.2f}")
+        t_live = obtener_tasa_bcv_live(d.get("tasa_bcv", 930.0)); d_usd_v = float(d.get("deuda_usd", 0)); d_bs_v = round(d_usd_v * t_live, 2); st.metric("Deuda Actual ($)", f"$ {d_usd_v:,.2f}", f"Bs. {d_bs_v:,.2f} (Tasa BCV: Bs. {t_live:,.2f})")
         if float(d.get("deuda_usd", 0)) <= 0.01:
             st.success("✅ INMUEBLE SOLVENTE")
             st.download_button("📄 Descargar Constancia de Solvencia (PDF)", data=pdf_solvencia(d), file_name=f"Solvencia_{d['codigo']}.pdf", mime="application/pdf", type="primary", use_container_width=True)
@@ -394,7 +415,7 @@ elif st.session_state.rol == "admin":
             tt = st.text_input("Título").strip()
             ms = st.text_area("Mensaje").strip()
             if st.form_submit_button("Enviar Aviso", type="primary") and tt and ms:
-                supa("avisos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "titulo": tt, "mensaje": ms, "urgente": 0})
+                supa("avisos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "titulo": tt, "mensaje": ms, "urgente": 0}); msg_w = urllib.parse.quote(f"📢 *AVISO {adm.get('nombre')}*\n*{tt}*\n{ms}"); st.link_button("📲 Reenviar también al Grupo de WhatsApp", f"https://wa.me{msg_w}")
                 st.success("Enviado.")
 
     with a5:
@@ -422,7 +443,7 @@ elif st.session_state.rol == "admin":
         inms_cfg = supa(f"inmuebles_nube?rif=eq.{rif_q}&limit=1")
         bco_act = inms_cfg[0].get("banco_pm") if inms_cfg else "Banco de Venezuela (0102)"
         tel_act = inms_cfg[0].get("tel_pm") if inms_cfg else "0414-0000000"
-        tasa_act = float(inms_cfg[0].get("tasa_bcv") or 930.0) if inms_cfg else 930.0
+        tasa_db = float(inms_cfg[0].get("tasa_bcv") or 930.0) if inms_cfg else 930.0; tasa_act = obtener_tasa_bcv_live(tasa_db); st.info(f"📡 Tasa BCV Oficial sincronizada automáticamente: **Bs. {tasa_act:,.2f}**")
         with st.form("f_datos_junta"):
             nom_n = st.text_input("Nombre Oficial del Condominio", value=str(adm.get("nombre", ""))).strip()
             frm_n = st.text_input("Firma al pie de Solvencias / Recibos (Ej: Lic. Juan Perez - Presidente)", value=str(adm.get("firma_junta") or "LA JUNTA DE CONDOMINIO / ADMINISTRACION")).strip()
@@ -503,6 +524,8 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
 
 
 
