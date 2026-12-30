@@ -44,8 +44,8 @@ import ssl
 @st.cache_data(ttl=60, show_spinner=False)
 def obtener_tasa_bcv_live(respaldo=930.0):
     ctx = ssl._create_unverified_context()
-    u1 = "https://" + "https://dolarapi.com" + "/v1/dolares/oficial"
-    u2 = "https://" + "https://er-api.com" + "/v6/latest/USD"
+    u1 = "https://dolarapi.com" + "/v1/dolares/oficial"
+    u2 = "https://er-api.com" + "/v6/latest/USD"
     for u in [u1, u2]:
         try:
             req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
@@ -704,6 +704,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
