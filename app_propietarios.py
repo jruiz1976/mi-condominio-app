@@ -505,34 +505,32 @@ elif st.session_state.rol == "admin":
     st.subheader(f"🏢 Junta: {adm.get('nombre')} ({rif_a})")
     a1, a2, a3, a4, a5, a6 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave", "⚙️ Datos"])
     with a1:
-        pends = supa(f"pagos_reportados?rif=eq.{rif_q}&estatus=eq.PENDIENTE&order=id.desc")
-        if not pends:
-            st.info("No hay pagos pendientes por aprobar.")
-        for pg in pends:
+        pends = supa(f"pagos_reportados?rif=eq.{rif_q}&estatus=eq.PENDIENTE")
+        if not pends: st.info("No hay pagos pendientes por aprobar.")
+        for idx, pg in enumerate(pends):
             cod_pg = str(pg.get("codigo", "")).strip()
             cta_pg = str(pg.get("cuenta", ""))
             mto_pg = float(pg.get("monto") or 0)
-            ref_pg = str(pg.get("referencia", ""))
+            ref_pg = str(pg.get("referencia", "")).strip()
             fch_pg = str(pg.get("fecha", datetime.now().strftime("%d/%m/%Y")))
-            st.write(f"**{cod_pg}** — {cta_pg} | **{mto_pg:,.2f}** | Ref: `{ref_pg}` ({fch_pg})")
+            st.write(f"**{cod_pg}** — {cta_pg} | **{mto_pg:,.2f}** | Ref: {ref_pg} ({fch_pg})")
             b1, b2 = st.columns(2)
-            if b1.button("✅ Aprobar y Abonar", key=f"ok_{pg['id']}", type="primary", use_container_width=True):
+            if b1.button("✅ Aprobar y Abonar", key=f"ok_{idx}_{ref_pg}", type="primary", use_container_width=True):
                 t_bcv_ap = obtener_tasa_bcv_live(930.0)
                 abono_usd = mto_pg if ("$" in cta_pg or "USD" in cta_pg.upper() or "DIVISA" in cta_pg.upper() or "ZELLE" in cta_pg.upper()) else round(mto_pg / t_bcv_ap, 2)
                 inm_ap = supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}")
                 if inm_ap:
-                    deuda_ant = float(inm_ap[0].get("deuda_usd") or 0)
-                    nueva_deuda = max(0.0, round(deuda_ant - abono_usd, 2))
-                    nuevo_bs = round(nueva_deuda * t_bcv_ap, 2)
-                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}", "PATCH", {"deuda_usd": nueva_deuda, "deuda_bs": nuevo_bs, "tasa_bcv": t_bcv_ap})
-                rec_nro = f"WEB-{pg['id']}"
+                    nueva_deuda = max(0.0, round(float(inm_ap[0].get("deuda_usd") or 0) - abono_usd, 2))
+                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}", "PATCH", {"deuda_usd": nueva_deuda, "deuda_bs": round(nueva_deuda * t_bcv_ap, 2), "tasa_bcv": t_bcv_ap})
+                rec_nro = f"WEB-{idx+1}-{ref_pg[-4:]}"
                 mto_txt = f"$ {abono_usd:,.2f}" if abono_usd == mto_pg else f"Bs. {mto_pg:,.2f} ($ {abono_usd:,.2f})"
                 supa("pagos_nube", "POST", {"rif": rif_a, "codigo": cod_pg, "recibo": rec_nro, "fecha": fch_pg, "referencia": ref_pg, "monto": mto_txt})
-                supa(f"pagos_reportados?id=eq.{pg['id']}", "PATCH", {"estatus": "APROBADO"})
+                supa(f"pagos_reportados?rif=eq.{rif_q}&referencia=eq.{urllib.parse.quote(ref_pg)}", "PATCH", {"estatus": "APROBADO"})
                 st.rerun()
-            if b2.button("❌ Rechazar", key=f"no_{pg['id']}", use_container_width=True):
-                supa(f"pagos_reportados?id=eq.{pg['id']}", "PATCH", {"estatus": "RECHAZADO"})
+            if b2.button("❌ Rechazar", key=f"no_{idx}_{ref_pg}", use_container_width=True):
+                supa(f"pagos_reportados?rif=eq.{rif_q}&referencia=eq.{urllib.parse.quote(ref_pg)}", "PATCH", {"estatus": "RECHAZADO"})
                 st.rerun()
+
     with a2:
         sols_p = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc") if str(x.get("titulo","")).startswith("[RESET_PROP]")]
         for sp in sols_p:
@@ -723,6 +721,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
