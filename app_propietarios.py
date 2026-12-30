@@ -506,7 +506,7 @@ elif st.session_state.rol == "admin":
     a1, a2, a3, a4, a5, a6 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave", "⚙️ Datos"])
     with a1:
         todos_pg = supa("pagos_reportados_nube")
-        pends = [x for x in todos_pg if (x.get("rif") == rif_a or x.get("rif_condominio") == rif_a) and str(x.get("estado") or x.get("estatus") or "PENDIENTE").upper() == "PENDIENTE"]
+        pends = [x for x in todos_pg if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(rif_a).strip().upper() and str(x.get("estado") or x.get("estatus") or "PENDIENTE").strip().upper() not in ("APROBADO", "RECHAZADO")]
         if not pends: st.info("No hay pagos pendientes por aprobar.")
         for idx, pg in enumerate(pends):
             cod_pg = str(pg.get("codigo") or pg.get("inmueble") or "").strip()
@@ -724,6 +724,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
