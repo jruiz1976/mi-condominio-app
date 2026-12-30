@@ -144,7 +144,7 @@ def boton_huella_login():
             const u = new URL(window.parent.location.href);
             u.searchParams.set("bio_rif", rif);
             u.searchParams.set("bio_cod", cod);
-            const doc = window.parent.document; const inp = doc.querySelector("input[aria-label^='Código Inmueble']"); if (inp) { const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set; setter.call(inp, cod); inp.dispatchEvent(new Event("input", { bubbles: true })); } const pInp = doc.querySelector("input[aria-label^='Clave / PIN']"); if (pInp) { const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set; setter.call(pInp, "__BIO_OK__"); pInp.dispatchEvent(new Event("input", { bubbles: true })); } window.parent.localStorage.setItem("condo_bio_ok", "1"); const btn = Array.from(doc.querySelectorAll("button")).find(b => b.innerText.includes("INGRESAR")); if (btn) setTimeout(() => btn.click(), 150);
+            const doc = window.parent.document; const inp = doc.querySelector("input[aria-label^='Código Inmueble']"); if (inp) { const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set; setter.call(inp, cod); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); inp.blur(); } const pInp = doc.querySelector("input[aria-label^='Clave / PIN']"); if (pInp) { const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set; setter.call(pInp, "__BIO_OK__"); pInp.dispatchEvent(new Event("input", { bubbles: true })); pInp.dispatchEvent(new Event("change", { bubbles: true })); pInp.blur(); } window.parent.localStorage.setItem("condo_bio_ok", "1"); const btn = Array.from(doc.querySelectorAll("button")).find(b => b.innerText.includes("INGRESAR")); if (btn) setTimeout(() => btn.click(), 350);
         } catch (e) {
             msg.style.color = '#B91C1C';
             msg.innerText = "Detalle: " + e.message;
@@ -659,6 +659,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
