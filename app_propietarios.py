@@ -465,7 +465,11 @@ elif st.session_state.rol == "prop":
                 supa("pagos_reportados_nube", "POST", {"rif": d["rif"], "fecha": datetime.now().strftime("%d/%m/%Y"), "inmueble": d["codigo"], "cuenta": cta, "monto": mto, "referencia": ref, "estado": "En Revision"})
                 st.success("✅ Reporte enviado a revisión.")
     with t2:
-        pgs = list(supa(f"pagos_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}"))
+        pgs = []
+        try:
+            for pn in supa("pagos_nube"):
+                if str(pn.get("rif") or pn.get("rif_condominio") or "").strip().upper() == str(d.get("rif")).strip().upper() and str(pn.get("codigo") or pn.get("inmueble") or "").strip().upper() == str(d.get("codigo")).strip().upper(): pgs.append(pn)
+        except Exception: pass
         for pr in supa("pagos_reportados_nube"):
             if str(pr.get("rif") or pr.get("rif_condominio") or "").strip().upper() == str(d.get("rif")).strip().upper() and str(pr.get("codigo") or pr.get("inmueble") or "").strip().upper() == str(d.get("codigo")).strip().upper() and str(pr.get("estado") or pr.get("estatus") or "").strip().upper() == "APROBADO":
                 pgs.append({"recibo": f"WEB-{pr.get('referencia','')}", "fecha": pr.get("fecha", ""), "referencia": pr.get("referencia", ""), "monto": f"{pr.get('cuenta','')} - {float(pr.get('monto') or 0):,.2f}"})
@@ -731,6 +735,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
