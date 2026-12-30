@@ -197,18 +197,17 @@ def supa(ep, method="GET", data=None, prefer=None):
 def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado, benef=""):
     pdf = FPDF()
     pdf.add_page()
-    pdf.set_draw_color(29, 78, 216)
-    pdf.rect(10, 8, 190, 140)
-    pdf.set_fill_color(15, 23, 42)
-    pdf.rect(10, 8, 190, 22, "F")
-    pdf.set_text_color(255, 255, 255)
-    pdf.set_y(11)
+    pdf.set_draw_color(100, 116, 139)
+    pdf.rect(10, 8, 190, 138)
+    pdf.set_fill_color(241, 245, 249)
+    pdf.rect(10, 8, 190, 21, "DF")
+    pdf.set_text_color(15, 23, 42)
+    pdf.set_y(13)
     pdf.set_font("Helvetica", "B", 12)
     pdf.cell(0, 6, str(condo).upper().encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
     pdf.set_font("Helvetica", "", 8)
     pdf.cell(0, 5, f"RIF: {rif}   |   COMPROBANTE OFICIAL DE PAGO Y EGRESO", ln=True, align="C")
     pdf.set_y(35)
-    pdf.set_text_color(30, 41, 59)
     pdf.set_font("Helvetica", "B", 10)
     pdf.cell(0, 6, f"Fecha: {fecha}     |     Factura / Ref: {ref or 'S/N'}", ln=True)
     pdf.cell(0, 6, f"Partida: {str(cat).encode('latin-1', 'replace').decode('latin-1')}", ln=True)
@@ -217,9 +216,9 @@ def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado, benef="
     pdf.set_font("Helvetica", "", 10)
     pdf.multi_cell(0, 5, f"Concepto: {str(desc).encode('latin-1', 'replace').decode('latin-1')}")
     pdf.ln(3)
-    pdf.set_fill_color(241, 245, 249)
+    pdf.set_fill_color(248, 250, 252)
     pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(0, 9, f"  MONTO PAGADO: {monto_txt}", ln=True, fill=True)
+    pdf.cell(0, 9, f"  MONTO PAGADO: {monto_txt}", border=1, ln=True, fill=True)
     pdf.ln(22)
     pdf.set_draw_color(100, 116, 139)
     pdf.line(22, pdf.get_y(), 92, pdf.get_y())
@@ -236,17 +235,6 @@ def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado, benef="
     pdf.cell(95, 4, f"Fecha: {fecha}", align="C", ln=True)
     out = pdf.output()
     return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
-def graficar_mensual(d_m):
-    import pandas as pd
-    ms = {"01":"01-Ene","02":"02-Feb","03":"03-Mar","04":"04-Abr","05":"05-May","06":"06-Jun","07":"07-Jul","08":"08-Ago","09":"09-Sep","10":"10-Oct","11":"11-Nov","12":"12-Dic"}
-    fl = { (f"{ms.get(k[:2],k[:2])} {k[3:]}" if len(k)==7 else k): d_m[k] for k in sorted(d_m.keys(), key=lambda x: (x[3:7]+x[0:2]) if len(x)==7 else x) }
-    st.bar_chart(pd.DataFrame.from_dict(fl, orient="index"), color=["#16A34A", "#DC2626"])
-
-def pdf_balance(condo, rif, ing_usd, egr_usd, caja_usd, cxc_usd, tasa, movs_cont):
-    pdf = FPDF(); pdf.add_page(); pdf.set_fill_color(15, 23, 42); pdf.rect(10, 10, 190, 30, "F"); pdf.set_text_color(255, 255, 255); pdf.set_y(15); pdf.set_font("Helvetica", "B", 14); pdf.cell(0, 7, str(condo).upper().encode("latin-1","replace").decode("latin-1"), ln=True, align="C"); pdf.set_font("Helvetica", "", 9); pdf.cell(0, 6, f"RIF: {rif} | BALANCE CONTABLE (TASA BCV: Bs. {tasa:,.2f})", ln=True, align="C"); pdf.ln(14); pdf.set_text_color(30, 41, 59); pdf.set_font("Helvetica", "B", 11); pdf.cell(0, 8, f"Ingresos: $ {ing_usd:,.2f} | Egresos: $ {egr_usd:,.2f} | Caja: $ {caja_usd:,.2f} | Por Cobrar: $ {cxc_usd:,.2f}", ln=True); pdf.ln(4); pdf.set_font("Helvetica", "", 8)
-    for t, f, d, u in movs_cont[:35]: pdf.cell(0, 6, f"[{t}] {f} | {d} | $ {u:,.2f}".encode("latin-1","replace").decode("latin-1"), ln=True)
-    out = pdf.output(); return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
-
 def calcular_contabilidad(rif_str, tasa):
     ing_usd, egr_usd, movs, por_mes, rif_u = 0.0, 0.0, [], {}, str(rif_str).strip().upper()
     for pr in supa("pagos_reportados_nube"):
@@ -937,6 +925,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
