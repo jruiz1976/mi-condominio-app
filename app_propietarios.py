@@ -496,7 +496,7 @@ elif st.session_state.rol == "prop":
         for g in supa(f"movimientos_nube?rif=eq.{rif_q}&tipo=eq.Egreso&order=id.desc&limit=20"):
             st.write(f"**{g.get('categoria')}** — {g.get('descripcion')} ({g.get('fecha')}) | **{g.get('monto_txt')}**")
     with t4:
-        canal_p = 'mcd_' + hashlib.sha256(str(d.get('rif')).encode()).hexdigest()[:12]; st.info(f'🔔 **Recibe avisos en tu teléfono con la app cerrada (sin grupos):** Suscríbete gratis en la app **ntfy** al canal privado {canal_p} -> [Abrir canal de notificaciones](https://ntfy.sh{canal_p})')
+        canal_p = 'mcd_' + hashlib.sha256(str(d.get('rif')).encode()).hexdigest()[:12]; st.info(f'🔔 **Recibe avisos en tu teléfono con la app cerrada (sin grupos):** Suscríbete gratis en la app **ntfy** al canal privado {canal_p} -> [Abrir canal de notificaciones](https://ntfy.sh/{canal_p})')
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t5:
@@ -645,7 +645,7 @@ elif st.session_state.rol == "admin":
                 supa("avisos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "titulo": tt, "mensaje": ms, "urgente": 0})
                 canal_ntfy = "mcd_" + hashlib.sha256(str(rif_a).encode()).hexdigest()[:12]
                 try:
-                    requests.post(f"https://ntfy.sh{canal_ntfy}", data=ms.encode("utf-8"), headers={"Title": f"AVISO {adm.get('nombre')}: {tt}".encode("latin-1","replace"), "Priority": "high", "Tags": "loudspeaker"}, timeout=5)
+                    requests.post(f"https://ntfy.sh/{canal_ntfy}", data=ms.encode("utf-8"), headers={"Title": f"AVISO {adm.get('nombre')}: {tt}".encode("latin-1","replace"), "Priority": "high", "Tags": "loudspeaker"}, timeout=5)
                 except Exception:
                     pass
                 st.success("✅ Aviso oficial publicado en el portal de todos los propietarios.")
@@ -755,6 +755,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
