@@ -74,6 +74,82 @@ def generar_timbre_wav():
 
 import streamlit.components.v1 as components
 
+def boton_huella_registro(rif, cod):
+    components.html(f"""
+    <button id="btnRegBio" style="width:100%;padding:12px;background:#0F172A;color:white;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;">
+        👆 Vincular Huella Dactilar de este Teléfono
+    </button>
+    <p id="msgBio" style="font-family:sans-serif;font-size:13px;color:#15803D;margin-top:8px;"></p>
+    <script>
+    document.getElementById('btnRegBio').onclick = async () => {{
+        const msg = document.getElementById('msgBio');
+        try {{
+            if (!window.PublicKeyCredential) {{ msg.style.color='#B91C1C'; msg.innerText='Tu navegador no soporta huella biométrica.'; return; }}
+            const challenge = new Uint8Array(32); window.crypto.getRandomValues(challenge);
+            const userId = new TextEncoder().encode("{rif}_{cod}");
+            const cred = await navigator.credentials.create({{
+                publicKey: {{
+                    challenge,
+                    rp: {{ name: "Mi Condominio Digital" }},
+                    user: {{ id: userId, name: "{cod}", displayName: "Inmueble {cod}" }},
+                    pubKeyCredParams: [{{ type: "public-key", alg: -7 }}, {{ type: "public-key", alg: -257 }}],
+                    authenticatorSelection: {{ authenticatorAttachment: "platform", userVerification: "required" }},
+                    timeout: 60000
+                }}
+            }});
+            const credId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+            window.parent.localStorage.setItem("condo_bio_rif", "{rif}");
+            window.parent.localStorage.setItem("condo_bio_cod", "{cod}");
+            window.parent.localStorage.setItem("condo_bio_id", credId);
+            msg.innerText = "✅ ¡Huella vinculada! La próxima vez usa 'Entrar con Huella Dactilar' en el inicio.";
+        }} catch (e) {{
+            msg.style.color = '#B91C1C';
+            msg.innerText = "No se pudo registrar la huella: " + e.message;
+        }}
+    }};
+    </script>
+    """, height=95)
+
+def boton_huella_login():
+    components.html("""
+    <button id="btnLogBio" style="width:100%;padding:12px;background:#16A34A;color:white;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;margin-bottom:6px;">
+        👆 ENTRAR CON HUELLA DACTILAR
+    </button>
+    <p id="msgLogBio" style="font-family:sans-serif;font-size:12px;color:#475569;margin:2px 0 0 0;"></p>
+    <script>
+    document.getElementById('btnLogBio').onclick = async () => {
+        const msg = document.getElementById('msgLogBio');
+        const rif = window.parent.localStorage.getItem("condo_bio_rif");
+        const cod = window.parent.localStorage.getItem("condo_bio_cod");
+        const credId = window.parent.localStorage.getItem("condo_bio_id");
+        if (!rif || !cod || !credId) {
+            msg.style.color = '#B91C1C';
+            msg.innerText = "Primero entra con tu clave y vincula tu huella en la pestaña PIN.";
+            return;
+        }
+        try {
+            const challenge = new Uint8Array(32); window.crypto.getRandomValues(challenge);
+            const rawId = Uint8Array.from(atob(credId), c => c.charCodeAt(0));
+            await navigator.credentials.get({
+                publicKey: {
+                    challenge,
+                    allowCredentials: [{ type: "public-key", id: rawId }],
+                    userVerification: "required",
+                    timeout: 60000
+                }
+            });
+            const u = new URL(window.parent.location.href);
+            u.searchParams.set("bio_rif", rif);
+            u.searchParams.set("bio_cod", cod);
+            window.parent.location.href = u.toString();
+        } catch (e) {
+            msg.style.color = '#B91C1C';
+            msg.innerText = "Huella cancelada o no reconocida.";
+        }
+    };
+    </script>
+    """, height=82)
+
 def activar_biometria_navegador():
     components.html("""
     <script>
@@ -208,11 +284,24 @@ for k in ("rol", "inm", "adm"):
 st.title("🏙️ Mi Condominio Digital")
 st.caption("Saldos, pagos, administración y solvencias en un clic")
 
+if st.session_state.rol is None and st.query_params.get("bio_rif") and st.query_params.get("bio_cod"):
+    b_rif = st.query_params.get("bio_rif")
+    b_cod = st.query_params.get("bio_cod")
+    st.query_params.clear()
+    res_b = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(b_rif)}&codigo=eq.{urllib.parse.quote(b_cod)}")
+    if res_b:
+        lic_b = supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(b_rif)}")
+        res_b[0]["firma_junta"] = lic_b[0].get("firma_junta") if lic_b else ""
+        st.session_state.inm = res_b[0]
+        st.session_state.rol = "prop"
+        st.rerun()
+
 if st.session_state.rol is None:
     activar_biometria_navegador()
     rol = st.radio("Perfil de acceso:", ["🏠 Propietario", "🏢 Junta / Administración", "🛡️ Proveedor SaaS"], horizontal=True)
     condos = [c for c in supa("licencias_condominios?estado=eq.ACTIVO&order=nombre.asc") if c.get("rif")]
     if rol == "🏠 Propietario":
+        boton_huella_login()
         opc = {f"{c['nombre']} ({c['rif']})": c['rif'] for c in condos}
         rif = opc[st.selectbox("Condominio", list(opc.keys()))] if opc else st.text_input("RIF / ID Condominio").strip().upper()
         cod = st.text_input("Código Inmueble (Ej: 24-B)").strip().upper()
@@ -374,6 +463,7 @@ elif st.session_state.rol == "prop":
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t5:
+        boton_huella_registro(d['rif'], d['codigo'])
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
         with st.form("f_pn", clear_on_submit=True):
             pa = st.text_input("Clave / PIN Actual", type="password").strip()
@@ -563,6 +653,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
