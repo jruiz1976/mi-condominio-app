@@ -268,6 +268,15 @@ elif st.session_state.rol == "admin":
                 st.rerun()
         for it in supa(f"inmuebles_nube?rif=eq.{rif_q}&order=codigo.asc"):
             st.write(f"**{it.get('codigo')}** — {it.get('propietario')} | Debe: **$ {float(it.get('deuda_usd', 0)):,.2f}**")
+        with st.expander("🔑 Reseteo Manual por Olvido Total (Verificar identidad primero)"):
+            st.caption("Usa esta opción solo si el propietario olvidó su clave y su pregunta secreta, previa verificación de identidad.")
+            inms_lst = supa(f"inmuebles_nube?rif=eq.{rif_q}&order=codigo.asc")
+            if inms_lst:
+                opc_m = {f"{x.get('codigo')} - {x.get('propietario')}": x.get("codigo") for x in inms_lst}
+                sel_m = opc_m[st.selectbox("Selecciona el inmueble a resetear", list(opc_m.keys()), key="sel_rst_man")]
+                if st.button("Asignar Clave Temporal (Temp2026*)", key="btn_rst_man", use_container_width=True):
+                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(sel_m)}", "PATCH", {"pin": "Temp2026*", "preg_sec": None, "resp_sec": None})
+                    st.success(f"✅ Clave temporal `Temp2026*` asignada a **{sel_m}**. Al entrar deberá crear clave y pregunta secreta nuevas.")
     with a3:
         with st.form("f_gs", clear_on_submit=True):
             ct = st.text_input("Categoría").strip()
@@ -366,6 +375,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
