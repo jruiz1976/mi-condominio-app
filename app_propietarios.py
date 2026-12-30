@@ -39,26 +39,21 @@ SUPABASE_URL = "https://" + "atlyxdywhmrvlaihjyfj" + ".supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bHl4ZHl3aG1ydmxhaWhqeWZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTYxNzMsImV4cCI6MjExMTU3MjE3M30.680mx_Ki-3SkQfIr389V8PGO7-N1wHI7UivzV_leS2k"
 CLAVE_PROVEEDOR = "CONDOMINIO_VE_2026_JRUIZ"
 
-import ssl
+import ssl, re
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
 def obtener_tasa_bcv_live(respaldo=930.0):
     ctx = ssl._create_unverified_context()
-    urls = [
-        "https://dolarapi.com",
-        "https://pydolarve.org"
-    ]
-    for u in urls:
+    for u in ["https://dolarapi.com", "https://er-api.com"]:
         try:
             req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=8, context=ctx) as r:
-                data = json.loads(r.read().decode("utf-8"))
-                val = float(data.get("promedio") or data.get("price") or data.get("venta") or 0)
-                if val > 1:
-                    return round(val, 2)
-        except Exception:
-            pass
+                d = json.loads(r.read().decode("utf-8"))
+                v = float(d.get("promedio") or d.get("rates", {}).get("VES") or 0)
+                if v > 1: return round(v, 2)
+        except Exception: pass
     return float(respaldo or 930.0)
+
 import io, wave, struct, math
 
 @st.cache_data(show_spinner=False)
@@ -707,6 +702,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
