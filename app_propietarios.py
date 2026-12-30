@@ -323,7 +323,8 @@ if st.session_state.rol is None:
                         else: supa("avisos_nube", "POST", {"rif": rif, "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"), "titulo": f"[RESET_PROP] {s_inm}", "mensaje": f"Verificado - {s_nom}", "urgente": 1}); st.success("Solicitud enviada a tu Junta.")
                 else: st.caption("Aun no has configurado tu pregunta secreta. Contacta a tu Junta.")
         if st.button("INGRESAR", type="primary", use_container_width=True):
-            res = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif)}&codigo=eq.{urllib.parse.quote(cod)}"); lic_f = supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rif)}"); if res: res[0]["firma_junta"] = lic_f[0].get("firma_junta") if lic_f else ""
+            res = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif)}&codigo=eq.{urllib.parse.quote(cod)}"); lic_f = supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rif)}")
+            if res: res[0]["firma_junta"] = lic_f[0].get("firma_junta") if lic_f else ""
             if not res: st.error("Inmueble no encontrado.")
             elif not verificar_clave(pin, res[0].get("pin") or "1234"): st.error("PIN incorrecto.")
             else:
@@ -653,6 +654,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
