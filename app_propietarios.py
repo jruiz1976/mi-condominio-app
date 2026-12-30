@@ -465,9 +465,15 @@ elif st.session_state.rol == "prop":
                 supa("pagos_reportados_nube", "POST", {"rif": d["rif"], "fecha": datetime.now().strftime("%d/%m/%Y"), "inmueble": d["codigo"], "cuenta": cta, "monto": mto, "referencia": ref, "estado": "En Revision"})
                 st.success("✅ Reporte enviado a revisión.")
     with t2:
-        for i, m in enumerate(supa(f"movimientos_nube?rif=eq.{rif_q}&inmueble=eq.{cod_q}&tipo=eq.Ingreso&order=id.desc")):
-            st.write(f"Recibo **{m.get('nro_recibo')}** | {m.get('fecha')} | Ref: `{m.get('referencia')}` | **{m.get('monto_txt')}**")
-            st.download_button(f"Descargar PDF #{m.get('nro_recibo')}", data=pdf_recibo(d.get("condominio"), d.get("rif"), d.get("codigo"), d.get("propietario"), m.get("nro_recibo"), m.get("fecha"), m.get("referencia"), m.get("monto_txt")), file_name=f"Recibo_{i}.pdf", mime="application/pdf", key=f"p_{i}")
+        pgs = list(supa(f"pagos_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}"))
+        for pr in supa("pagos_reportados_nube"):
+            if str(pr.get("rif") or pr.get("rif_condominio") or "").strip().upper() == str(d.get("rif")).strip().upper() and str(pr.get("codigo") or pr.get("inmueble") or "").strip().upper() == str(d.get("codigo")).strip().upper() and str(pr.get("estado") or pr.get("estatus") or "").strip().upper() == "APROBADO":
+                pgs.append({"recibo": f"WEB-{pr.get('referencia','')}", "fecha": pr.get("fecha", ""), "referencia": pr.get("referencia", ""), "monto": f"{pr.get('cuenta','')} - {float(pr.get('monto') or 0):,.2f}"})
+        if not pgs: st.info("Sin pagos registrados aún.")
+        for idx_p, pg in enumerate(pgs):
+            st.write(f"**Recibo {pg.get('recibo')}** | {pg.get('fecha')} | Ref: {pg.get('referencia')} | **{pg.get('monto')}**")
+            st.download_button("📥 Descargar Recibo PDF", data=pdf_recibo(d.get("condominio"), d.get("rif"), d.get("codigo"), d.get("propietario"), pg.get("recibo"), pg.get("fecha"), pg.get("referencia"), pg.get("monto")), file_name=f"Recibo_{pg.get('recibo')}.pdf", mime="application/pdf", key=f"dl_{idx_p}_{pg.get('recibo')}")
+
     with t3:
         for g in supa(f"movimientos_nube?rif=eq.{rif_q}&tipo=eq.Egreso&order=id.desc&limit=20"):
             st.write(f"**{g.get('categoria')}** — {g.get('descripcion')} ({g.get('fecha')}) | **{g.get('monto_txt')}**")
@@ -725,6 +731,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
