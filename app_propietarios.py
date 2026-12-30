@@ -248,6 +248,14 @@ elif st.session_state.rol == "admin":
                     st.success("Aprobado.")
                     st.rerun()
     with a2:
+        sols_p = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc") if str(x.get("titulo","")).startswith("[RESET_PROP]")]
+        for sp in sols_p:
+            c_sol = str(sp.get("titulo","")).replace("[RESET_PROP]","").strip()
+            st.warning(f"🔔 **Solicitud de reseteo:** Inmueble **{c_sol}** ({sp.get('mensaje')})")
+            if st.button(f"🔑 Asignar Temp2026* a {c_sol}", key=f"ap_rst_{sp['id']}"):
+                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(c_sol)}", "PATCH", {"pin": "Temp2026*"})
+                supa(f"avisos_nube?id=eq.{sp['id']}", "DELETE")
+                st.rerun()
         with st.form("f_inm", clear_on_submit=True):
             ci = st.text_input("Código Inmueble").strip().upper()
             pi = st.text_input("Propietario").strip()
@@ -362,6 +370,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
