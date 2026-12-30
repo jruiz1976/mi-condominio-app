@@ -194,11 +194,11 @@ def supa(ep, method="GET", data=None, prefer=None):
         raw = r.read().decode("utf-8")
         return json.loads(raw) if raw else []
 
-def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado):
+def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado, benef=""):
     pdf = FPDF()
     pdf.add_page()
     pdf.set_draw_color(29, 78, 216)
-    pdf.rect(10, 10, 190, 145)
+    pdf.rect(10, 10, 190, 195)
     pdf.set_fill_color(15, 23, 42)
     pdf.rect(10, 10, 190, 30, "F")
     pdf.set_text_color(255, 255, 255)
@@ -206,70 +206,39 @@ def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado):
     pdf.set_font("Helvetica", "B", 14)
     pdf.cell(0, 7, str(condo).upper().encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
     pdf.set_font("Helvetica", "", 9)
-    pdf.cell(0, 6, f"RIF: {rif}   |   COMPROBANTE OFICIAL DE EGRESO / GASTO", ln=True, align="C")
+    pdf.cell(0, 6, f"RIF: {rif}   |   COMPROBANTE OFICIAL DE PAGO Y EGRESO", ln=True, align="C")
     pdf.ln(14)
     pdf.set_text_color(30, 41, 59)
     pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(0, 8, f"Fecha de Registro: {fecha}     |     Factura / Ref: {ref or 'S/N'}", ln=True)
+    pdf.cell(0, 8, f"Fecha de Pago: {fecha}     |     Factura / Ref: {ref or 'S/N'}", ln=True)
     pdf.cell(0, 8, f"Partida / Categoria: {str(cat).encode('latin-1', 'replace').decode('latin-1')}", ln=True)
+    if benef:
+        pdf.cell(0, 8, f"Pagado a (Beneficiario): {str(benef).encode('latin-1', 'replace').decode('latin-1')}", ln=True)
     pdf.set_font("Helvetica", "", 11)
-    pdf.multi_cell(0, 7, f"Concepto: {str(desc).encode('latin-1', 'replace').decode('latin-1')}")
+    pdf.multi_cell(0, 7, f"Por concepto de: {str(desc).encode('latin-1', 'replace').decode('latin-1')}")
     pdf.ln(4)
     pdf.set_fill_color(241, 245, 249)
     pdf.set_font("Helvetica", "B", 13)
-    pdf.cell(0, 11, f"  MONTO DEL EGRESO: {monto_txt}", ln=True, fill=True)
+    pdf.cell(0, 11, f"  MONTO PAGADO: {monto_txt}", ln=True, fill=True)
     pdf.ln(3)
     pdf.set_font("Helvetica", "I", 9)
-    pdf.cell(0, 6, f"Modalidad: {'Prorrateado entre propietarios' if prorrateado else 'Solo registro informativo de caja'}", ln=True)
+    pdf.cell(0, 6, f"Modalidad contable: {'Prorrateado entre propietarios' if prorrateado else 'Egreso directo de caja del condominio'}", ln=True)
+    pdf.ln(24)
+    pdf.set_draw_color(100, 116, 139)
+    pdf.line(22, pdf.get_y(), 92, pdf.get_y())
+    pdf.line(118, pdf.get_y(), 188, pdf.get_y())
+    pdf.ln(2)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(95, 5, "RECIBI CONFORME (BENEFICIARIO)", align="C")
+    pdf.cell(95, 5, "AUTORIZADO POR LA JUNTA", align="C", ln=True)
+    pdf.set_font("Helvetica", "", 8)
+    b_lbl = str(benef).encode("latin-1", "replace").decode("latin-1") if benef else "Nombre: ________________________"
+    pdf.cell(95, 5, b_lbl, align="C")
+    pdf.cell(95, 5, "Presidente / Tesorero / Sello", align="C", ln=True)
+    pdf.cell(95, 5, "C.I. / RIF: ______________________", align="C")
+    pdf.cell(95, 5, f"Fecha: {fecha}", align="C", ln=True)
     out = pdf.output()
     return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
-
-def calcular_contabilidad(rif_str, tasa):
-    ing_usd, egr_usd = 0.0, 0.0
-    movs = []
-    por_mes = {}
-    rif_u = str(rif_str).strip().upper()
-    for pr in supa("pagos_reportados_nube"):
-        if str(pr.get("rif") or pr.get("rif_condominio") or "").strip().upper() == rif_u and str(pr.get("estado") or pr.get("estatus") or "").strip().upper() == "APROBADO":
-            m_v = float(pr.get("monto") or 0)
-            c_v = str(pr.get("cuenta") or "")
-            u_v = m_v if ("$" in c_v or "USD" in c_v.upper() or "DIVISA" in c_v.upper() or "ZELLE" in c_v.upper()) else round(m_v / tasa, 2)
-            ing_usd = round(ing_usd + u_v, 2)
-            f_s = str(pr.get("fecha") or "")
-            mes_k = f_s[3:10] if len(f_s) >= 10 else "Actual"
-            por_mes.setdefault(mes_k, {"Ingresos ($)": 0.0, "Egresos ($)": 0.0})
-            por_mes[mes_k]["Ingresos ($)"] = round(por_mes[mes_k]["Ingresos ($)"] + u_v, 2)
-            movs.append(("INGRESO", f_s, f"Pago {pr.get('codigo','')} (Ref: {pr.get('referencia','')})", u_v))
-    for gs in supa("gastos_nube"):
-        if str(gs.get("rif") or gs.get("rif_condominio") or "").strip().upper() == rif_u:
-            m_txt = str(gs.get("monto") or "")
-            u_g = 0.0
-            if "($ " in m_txt:
-                try: u_g = float(m_txt.split("($ ")[1].split(")")[0].replace(",", ""))
-                except Exception: u_g = 0.0
-            else:
-                try: u_g = round(float("".join(ch for ch in m_txt if ch.isdigit() or ch == ".")) / tasa, 2)
-                except Exception: u_g = 0.0
-            egr_usd = round(egr_usd + u_g, 2)
-            f_s = str(gs.get("fecha") or "")
-            mes_k = f_s[3:10] if len(f_s) >= 10 else "Actual"
-            por_mes.setdefault(mes_k, {"Ingresos ($)": 0.0, "Egresos ($)": 0.0})
-            por_mes[mes_k]["Egresos ($)"] = round(por_mes[mes_k]["Egresos ($)"] + u_g, 2)
-            movs.append(("EGRESO", f_s, f"{gs.get('categoria','')}: {gs.get('descripcion','')}", u_g))
-    cxc_usd = round(sum(float(x.get("deuda_usd") or 0) for x in supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif_u)}")), 2)
-    return ing_usd, egr_usd, round(ing_usd - egr_usd, 2), cxc_usd, movs, por_mes
-
-def graficar_mensual(d_m):
-    import pandas as pd
-    ms = {"01":"01-Ene","02":"02-Feb","03":"03-Mar","04":"04-Abr","05":"05-May","06":"06-Jun","07":"07-Jul","08":"08-Ago","09":"09-Sep","10":"10-Oct","11":"11-Nov","12":"12-Dic"}
-    fl = { (f"{ms.get(k[:2],k[:2])} {k[3:]}" if len(k)==7 else k): d_m[k] for k in sorted(d_m.keys(), key=lambda x: (x[3:7]+x[0:2]) if len(x)==7 else x) }
-    st.bar_chart(pd.DataFrame.from_dict(fl, orient="index"), color=["#16A34A", "#DC2626"])
-
-def pdf_balance(condo, rif, ing_usd, egr_usd, caja_usd, cxc_usd, tasa, movs_cont):
-    pdf = FPDF(); pdf.add_page(); pdf.set_fill_color(15, 23, 42); pdf.rect(10, 10, 190, 30, "F"); pdf.set_text_color(255, 255, 255); pdf.set_y(15); pdf.set_font("Helvetica", "B", 14); pdf.cell(0, 7, str(condo).upper().encode("latin-1","replace").decode("latin-1"), ln=True, align="C"); pdf.set_font("Helvetica", "", 9); pdf.cell(0, 6, f"RIF: {rif} | BALANCE CONTABLE (TASA BCV: Bs. {tasa:,.2f})", ln=True, align="C"); pdf.ln(14); pdf.set_text_color(30, 41, 59); pdf.set_font("Helvetica", "B", 11); pdf.cell(0, 8, f"Ingresos: $ {ing_usd:,.2f} | Egresos: $ {egr_usd:,.2f} | Caja: $ {caja_usd:,.2f} | Por Cobrar: $ {cxc_usd:,.2f}", ln=True); pdf.ln(4); pdf.set_font("Helvetica", "", 8)
-    for t, f, d, u in movs_cont[:35]: pdf.cell(0, 6, f"[{t}] {f} | {d} | $ {u:,.2f}".encode("latin-1","replace").decode("latin-1"), ln=True)
-    out = pdf.output(); return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
-
 def pdf_solvencia(d):
     condo = str(d.get("condominio", "CONDOMINIO")).upper()
     rif = str(d.get("rif", "")).upper()
@@ -736,7 +705,7 @@ elif st.session_state.rol == "admin":
                 "Fondo de Reserva / Otros"
             ])
             ds = st.text_input("Descripción detallada del gasto (Ej: Pago vigilancia 1ra quincena)").strip()
-            rf_g = st.text_input("Nro. Factura / Comprobante / Proveedor (Opcional)").strip()
+            bn_g = st.text_input("Pagado a / Beneficiario (Nombre y Cédula o RIF)").strip(); rf_g = st.text_input("Nro. Factura / Comprobante (Opcional)").strip()
             c_m1, c_m2 = st.columns([1, 2])
             mon_g = c_m1.selectbox("Moneda", ["Bolívares (Bs.)", "Dólares ($)"])
             val_g = c_m2.number_input("Monto del Gasto", min_value=0.01, value=100.0, step=10.0)
@@ -746,7 +715,7 @@ elif st.session_state.rol == "admin":
                     usd_g = round(val_g / t_gasto, 2) if "Bs" in mon_g else round(val_g, 2)
                     bs_g = round(val_g, 2) if "Bs" in mon_g else round(val_g * t_gasto, 2)
                     mto_fmt = f"Bs. {bs_g:,.2f} ($ {usd_g:,.2f})"
-                    desc_full = f"{ds} [Ref: {rf_g}]" if rf_g else ds
+                    desc_full = ds + (f" | Benef: {bn_g}" if bn_g else "") + (f" [Ref: {rf_g}]" if rf_g else "")
                     fch_g = datetime.now().strftime("%d/%m/%Y")
                     supa("gastos_nube", "POST", {"rif": rif_a, "fecha": fch_g, "categoria": ct, "descripcion": desc_full, "monto": mto_fmt})
                     if prorratear:
@@ -756,7 +725,7 @@ elif st.session_state.rol == "admin":
                             for it in inms_p:
                                 nd = round(float(it.get("deuda_usd") or 0) + cuota_u, 2)
                                 supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(it['codigo'])}", "PATCH", {"deuda_usd": nd, "deuda_bs": round(nd * t_gasto, 2), "tasa_bcv": t_gasto})
-                    st.session_state["ult_gasto_pdf"] = (adm.get("nombre"), rif_a, fch_g, ct, ds, rf_g, mto_fmt, prorratear)
+                    st.session_state["ult_gasto_pdf"] = (adm.get("nombre"), rif_a, fch_g, ct, ds, rf_g, mto_fmt, prorratear, bn_g)
                     st.session_state["msg_gasto_ok"] = f"Gasto registrado exitosamente ({mto_fmt})."
                     st.session_state["fg_v"] = fg_v + 1
                     st.rerun()
@@ -927,6 +896,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
