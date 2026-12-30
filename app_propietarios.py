@@ -194,6 +194,36 @@ def supa(ep, method="GET", data=None, prefer=None):
         raw = r.read().decode("utf-8")
         return json.loads(raw) if raw else []
 
+def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado):
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_draw_color(29, 78, 216)
+    pdf.rect(10, 10, 190, 145)
+    pdf.set_fill_color(15, 23, 42)
+    pdf.rect(10, 10, 190, 30, "F")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_y(15)
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(0, 7, str(condo).upper().encode("latin-1", "replace").decode("latin-1"), ln=True, align="C")
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(0, 6, f"RIF: {rif}   |   COMPROBANTE OFICIAL DE EGRESO / GASTO", ln=True, align="C")
+    pdf.ln(14)
+    pdf.set_text_color(30, 41, 59)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(0, 8, f"Fecha de Registro: {fecha}     |     Factura / Ref: {ref or 'S/N'}", ln=True)
+    pdf.cell(0, 8, f"Partida / Categoria: {str(cat).encode('latin-1', 'replace').decode('latin-1')}", ln=True)
+    pdf.set_font("Helvetica", "", 11)
+    pdf.multi_cell(0, 7, f"Concepto: {str(desc).encode('latin-1', 'replace').decode('latin-1')}")
+    pdf.ln(4)
+    pdf.set_fill_color(241, 245, 249)
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.cell(0, 11, f"  MONTO DEL EGRESO: {monto_txt}", ln=True, fill=True)
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "I", 9)
+    pdf.cell(0, 6, f"Modalidad: {'Prorrateado entre propietarios' if prorrateado else 'Solo registro informativo de caja'}", ln=True)
+    out = pdf.output()
+    return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
+
 def pdf_solvencia(d):
     condo = str(d.get("condominio", "CONDOMINIO")).upper()
     rif = str(d.get("rif", "")).upper()
@@ -629,13 +659,58 @@ elif st.session_state.rol == "admin":
                     supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(sel_m)}", "PATCH", {"pin": "Temp2026*", "preg_sec": None, "resp_sec": None})
                     st.success(f"✅ Clave temporal `Temp2026*` asignada a **{sel_m}**. Al entrar deberá crear clave y pregunta secreta nuevas.")
     with a3:
-        with st.form("f_gs", clear_on_submit=True):
-            ct = st.text_input("Categoría").strip()
-            ds = st.text_input("Descripción").strip()
-            mt = st.text_input("Monto (Ej: Bs. 5.000,00)").strip()
-            if st.form_submit_button("Publicar Gasto", type="primary") and ct and mt:
-                supa("movimientos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "tipo": "Egreso", "categoria": ct, "descripcion": ds, "monto_txt": mt, "referencia": "S/R", "inmueble": "GENERAL", "nro_recibo": "-"})
-                st.success("Publicado.")
+        t_gasto = obtener_tasa_bcv_live(950.65)
+        st.caption(f"Registra egresos del condominio con respaldo en PDF y prorrateo opcional (Tasa BCV: Bs. {t_gasto:,.2f}):")
+        if st.session_state.get("msg_gasto_ok"):
+            st.success(st.session_state.pop("msg_gasto_ok"))
+        fg_v = st.session_state.get("fg_v", 0)
+        with st.form(f"f_gs_{fg_v}"):
+            ct = st.selectbox("Partida / Categoría del Gasto", [
+                "Vigilancia y Conserjería",
+                "Mantenimiento y Áreas Verdes",
+                "Servicios Públicos (Agua / Luz / Aseo)",
+                "Reparaciones (Plomería / Electricidad)",
+                "Bombas Hidroneumáticas / Ascensores",
+                "Administración y Papelería",
+                "Fondo de Reserva / Otros"
+            ])
+            ds = st.text_input("Descripción detallada del gasto (Ej: Pago vigilancia 1ra quincena)").strip()
+            rf_g = st.text_input("Nro. Factura / Comprobante / Proveedor (Opcional)").strip()
+            c_m1, c_m2 = st.columns([1, 2])
+            mon_g = c_m1.selectbox("Moneda", ["Bolívares (Bs.)", "Dólares ($)"])
+            val_g = c_m2.number_input("Monto del Gasto", min_value=0.01, value=100.0, step=10.0)
+            prorratear = st.checkbox("📊 Prorratear y cargar cuota automáticamente a todos los inmuebles activos", value=False)
+            if st.form_submit_button("Registrar Gasto y Generar Comprobante", type="primary", use_container_width=True):
+                if ds and val_g > 0:
+                    usd_g = round(val_g / t_gasto, 2) if "Bs" in mon_g else round(val_g, 2)
+                    bs_g = round(val_g, 2) if "Bs" in mon_g else round(val_g * t_gasto, 2)
+                    mto_fmt = f"Bs. {bs_g:,.2f} ($ {usd_g:,.2f})"
+                    desc_full = f"{ds} [Ref: {rf_g}]" if rf_g else ds
+                    fch_g = datetime.now().strftime("%d/%m/%Y")
+                    supa("gastos_nube", "POST", {"rif": rif_a, "fecha": fch_g, "categoria": ct, "descripcion": desc_full, "monto": mto_fmt})
+                    if prorratear:
+                        inms_p = supa(f"inmuebles_nube?rif=eq.{rif_q}")
+                        if inms_p:
+                            cuota_u = round(usd_g / len(inms_p), 2)
+                            for it in inms_p:
+                                nd = round(float(it.get("deuda_usd") or 0) + cuota_u, 2)
+                                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(it['codigo'])}", "PATCH", {"deuda_usd": nd, "deuda_bs": round(nd * t_gasto, 2), "tasa_bcv": t_gasto})
+                    st.session_state["ult_gasto_pdf"] = (adm.get("nombre"), rif_a, fch_g, ct, ds, rf_g, mto_fmt, prorratear)
+                    st.session_state["msg_gasto_ok"] = f"Gasto registrado exitosamente ({mto_fmt})."
+                    st.session_state["fg_v"] = fg_v + 1
+                    st.rerun()
+                else:
+                    st.error("Escribe la descripción y un monto mayor a cero.")
+
+        if st.session_state.get("ult_gasto_pdf"):
+            ug = st.session_state["ult_gasto_pdf"]
+            st.download_button("📄 Descargar Comprobante de Egreso (PDF)", data=pdf_gasto(*ug), file_name=f"Egreso_{ug[2].replace('/','-')}.pdf", mime="application/pdf", use_container_width=True)
+
+        st.divider()
+        st.caption("Últimos gastos registrados:")
+        for idx_g, gs in enumerate(supa(f"gastos_nube?rif=eq.{rif_q}&order=id.desc&limit=10")):
+            st.write(f"**{gs.get('fecha')}** | **{gs.get('categoria')}** — {gs.get('descripcion')} | **{gs.get('monto')}**")
+            st.download_button("📥 PDF", data=pdf_gasto(adm.get("nombre"), rif_a, gs.get("fecha",""), gs.get("categoria",""), gs.get("descripcion",""), "", gs.get("monto",""), False), file_name=f"Gasto_{idx_g+1}.pdf", mime="application/pdf", key=f"dlg_{idx_g}")
     with a4:
         st.caption("Publica comunicados oficiales. Todos los propietarios recibirán una alerta sonora y visual al ingresar a su cuenta.")
         with st.form("f_av", clear_on_submit=True):
@@ -755,6 +830,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
