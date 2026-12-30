@@ -52,6 +52,26 @@ def obtener_tasa_bcv_live(respaldo=930.0):
         pass
     return float(respaldo or 930.0)
 
+import io, wave, struct, math
+
+@st.cache_data(show_spinner=False)
+def generar_timbre_wav():
+    buf = io.BytesIO()
+    sr = 22050
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        frames = bytearray()
+        for freq, dur in [(880, 0.14), (1174.66, 0.24)]:
+            n = int(sr * dur)
+            for i in range(n):
+                env = math.sin(math.pi * i / n)
+                val = int(18000 * env * math.sin(2 * math.pi * freq * i / sr))
+                frames += struct.pack("<h", val)
+        w.writeframes(bytes(frames))
+    return buf.getvalue()
+
 def supa(ep, method="GET", data=None, prefer=None):
     url = f"{SUPABASE_URL}/rest/v1/{ep}"
     h = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json"}
@@ -306,11 +326,15 @@ elif st.session_state.rol == "prop":
     avisos_pub = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]
     if avisos_pub:
         ult = avisos_pub[0]
-        st.warning(f"🚨 **AVISO DE LA JUNTA ({ult.get('fecha')}): {ult.get('titulo')}** — {ult.get('mensaje')}")
-        if st.session_state.get("ult_aviso_visto") != ult.get("id"):
-            st.session_state["ult_aviso_visto"] = ult.get("id")
-            st.toast(f"🔔 Aviso: {ult.get('titulo')}", icon="📢")
-            st.markdown('<audio autoplay><source src="https://google.com" type="audio/ogg"></audio>', unsafe_allow_html=True)
+        if st.session_state.get("aviso_cerrado_id") != ult.get("id"):
+            st.warning(f"🚨 **AVISO DE LA JUNTA ({ult.get('fecha')}): {ult.get('titulo')}** — {ult.get('mensaje')}")
+            if st.session_state.get("ult_aviso_visto") != ult.get("id"):
+                st.session_state["ult_aviso_visto"] = ult.get("id")
+                st.toast(f"🔔 Aviso: {ult.get('titulo')}", icon="📢")
+                st.audio(generar_timbre_wav(), format="audio/wav", autoplay=True)
+            if st.button("✅ Marcar aviso como leído", key=f"leido_{ult.get('id')}"):
+                st.session_state["aviso_cerrado_id"] = ult.get("id")
+                st.rerun()
     lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t1, t2, t3, t4, t5 = st.tabs(["💰 Saldo", "🧾 Pagos", "📊 Gastos", lbl_av, "🔐 PIN"])
     with t1:
         t_live = obtener_tasa_bcv_live(d.get("tasa_bcv", 930.0)); d_usd_v = float(d.get("deuda_usd", 0)); d_bs_v = round(d_usd_v * t_live, 2); st.metric("Deuda Actual ($)", f"$ {d_usd_v:,.2f}", f"Bs. {d_bs_v:,.2f} (Tasa BCV: Bs. {t_live:,.2f})")
@@ -524,6 +548,8 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
 
 
 
