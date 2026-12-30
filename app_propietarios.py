@@ -708,7 +708,7 @@ elif st.session_state.rol == "admin":
 
         st.divider()
         st.caption("Últimos gastos registrados:")
-        for idx_g, gs in enumerate(list(reversed(supa(f"gastos_nube?rif=eq.{rif_q}")))[:10]):
+        for idx_g, gs in enumerate([x for x in reversed(supa("gastos_nube")) if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(rif_a).strip().upper()][:10]):
             st.write(f"**{gs.get('fecha')}** | **{gs.get('categoria')}** — {gs.get('descripcion')} | **{gs.get('monto')}**")
             st.download_button("📥 PDF", data=pdf_gasto(adm.get("nombre"), rif_a, gs.get("fecha",""), gs.get("categoria",""), gs.get("descripcion",""), "", gs.get("monto",""), False), file_name=f"Gasto_{idx_g+1}.pdf", mime="application/pdf", key=f"dlg_{idx_g}")
     with a4:
@@ -779,7 +779,7 @@ elif st.session_state.rol == "admin":
                 ing_usd = round(ing_usd + u_v, 2)
                 movs_cont.append(("INGRESO", str(pr.get("fecha","")), f"Pago {pr.get('codigo','')} (Ref: {pr.get('referencia','')})", u_v))
         egr_usd = 0.0
-        for gs in supa(f"gastos_nube?rif=eq.{rif_q}"):
+        for gs in [x for x in supa("gastos_nube") if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(rif_a).strip().upper()]:
             m_txt = str(gs.get("monto") or "")
             u_g = 0.0
             if "($ " in m_txt:
@@ -868,6 +868,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
