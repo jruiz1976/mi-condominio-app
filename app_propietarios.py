@@ -12,7 +12,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-SUPABASE_URL = "https://supabase.co"
+SUPABASE_URL = "https://atlyxdywhmrvlaihjyfj.supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bHl4ZHl3aG1ydmxhaWhqeWZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTYxNzMsImV4cCI6MjExMTU3MjE3M30.680mx_Ki-3SkQfIr389V8PGO7-N1wHI7UivzV_leS2k"
 
 st.markdown("""
@@ -496,6 +496,7 @@ else:
                     supa_request(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"pin": pin_nvo})
                     st.session_state.datos_inmueble["pin"] = pin_nvo
                     st.success("✅ ¡Tu PIN personal fue actualizado con éxito!")
+
 
 
 
