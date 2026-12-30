@@ -72,6 +72,20 @@ def generar_timbre_wav():
         w.writeframes(bytes(frames))
     return buf.getvalue()
 
+import streamlit.components.v1 as components
+
+def activar_biometria_navegador():
+    components.html("""
+    <script>
+    const doc = window.parent.document;
+    const inputs = doc.querySelectorAll('input');
+    inputs.forEach(inp => {
+        if (inp.type === 'text') inp.setAttribute('autocomplete', 'username');
+        if (inp.type === 'password') inp.setAttribute('autocomplete', 'current-password');
+    });
+    </script>
+    """, height=0)
+
 def supa(ep, method="GET", data=None, prefer=None):
     url = f"{SUPABASE_URL}/rest/v1/{ep}"
     h = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json"}
@@ -195,6 +209,7 @@ st.title("🏙️ Mi Condominio Digital")
 st.caption("Saldos, pagos, administración y solvencias en un clic")
 
 if st.session_state.rol is None:
+    activar_biometria_navegador()
     rol = st.radio("Perfil de acceso:", ["🏠 Propietario", "🏢 Junta / Administración", "🛡️ Proveedor SaaS"], horizontal=True)
     condos = [c for c in supa("licencias_condominios?estado=eq.ACTIVO&order=nombre.asc") if c.get("rif")]
     if rol == "🏠 Propietario":
@@ -548,6 +563,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
