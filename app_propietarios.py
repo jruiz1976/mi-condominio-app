@@ -224,6 +224,41 @@ def pdf_gasto(condo, rif, fecha, cat, desc, ref, monto_txt, prorrateado):
     out = pdf.output()
     return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
 
+def calcular_contabilidad(rif_str, tasa):
+    ing_usd, egr_usd = 0.0, 0.0
+    movs = []
+    por_mes = {}
+    rif_u = str(rif_str).strip().upper()
+    for pr in supa("pagos_reportados_nube"):
+        if str(pr.get("rif") or pr.get("rif_condominio") or "").strip().upper() == rif_u and str(pr.get("estado") or pr.get("estatus") or "").strip().upper() == "APROBADO":
+            m_v = float(pr.get("monto") or 0)
+            c_v = str(pr.get("cuenta") or "")
+            u_v = m_v if ("$" in c_v or "USD" in c_v.upper() or "DIVISA" in c_v.upper() or "ZELLE" in c_v.upper()) else round(m_v / tasa, 2)
+            ing_usd = round(ing_usd + u_v, 2)
+            f_s = str(pr.get("fecha") or "")
+            mes_k = f_s[3:10] if len(f_s) >= 10 else "Actual"
+            por_mes.setdefault(mes_k, {"Ingresos ($)": 0.0, "Egresos ($)": 0.0})
+            por_mes[mes_k]["Ingresos ($)"] = round(por_mes[mes_k]["Ingresos ($)"] + u_v, 2)
+            movs.append(("INGRESO", f_s, f"Pago {pr.get('codigo','')} (Ref: {pr.get('referencia','')})", u_v))
+    for gs in supa("gastos_nube"):
+        if str(gs.get("rif") or gs.get("rif_condominio") or "").strip().upper() == rif_u:
+            m_txt = str(gs.get("monto") or "")
+            u_g = 0.0
+            if "($ " in m_txt:
+                try: u_g = float(m_txt.split("($ ")[1].split(")")[0].replace(",", ""))
+                except Exception: u_g = 0.0
+            else:
+                try: u_g = round(float("".join(ch for ch in m_txt if ch.isdigit() or ch == ".")) / tasa, 2)
+                except Exception: u_g = 0.0
+            egr_usd = round(egr_usd + u_g, 2)
+            f_s = str(gs.get("fecha") or "")
+            mes_k = f_s[3:10] if len(f_s) >= 10 else "Actual"
+            por_mes.setdefault(mes_k, {"Ingresos ($)": 0.0, "Egresos ($)": 0.0})
+            por_mes[mes_k]["Egresos ($)"] = round(por_mes[mes_k]["Egresos ($)"] + u_g, 2)
+            movs.append(("EGRESO", f_s, f"{gs.get('categoria','')}: {gs.get('descripcion','')}", u_g))
+    cxc_usd = round(sum(float(x.get("deuda_usd") or 0) for x in supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif_u)}")), 2)
+    return ing_usd, egr_usd, round(ing_usd - egr_usd, 2), cxc_usd, movs, por_mes
+
 def pdf_solvencia(d):
     condo = str(d.get("condominio", "CONDOMINIO")).upper()
     rif = str(d.get("rif", "")).upper()
@@ -523,8 +558,23 @@ elif st.session_state.rol == "prop":
             st.download_button("📥 Descargar Recibo PDF", data=pdf_recibo(d.get("condominio"), d.get("rif"), d.get("codigo"), d.get("propietario"), pg.get("recibo"), pg.get("fecha"), pg.get("referencia"), pg.get("monto")), file_name=f"Recibo_{pg.get('recibo')}.pdf", mime="application/pdf", key=f"dl_{idx_p}_{pg.get('recibo')}")
 
     with t3:
-        for g in supa(f"movimientos_nube?rif=eq.{rif_q}&tipo=eq.Egreso&order=id.desc&limit=20"):
-            st.write(f"**{g.get('categoria')}** — {g.get('descripcion')} ({g.get('fecha')}) | **{g.get('monto_txt')}**")
+        t_bp = obtener_tasa_bcv_live(950.65)
+        ing_p, egr_p, caja_p, cxc_p, movs_p, mes_p = calcular_contabilidad(d.get("rif"), t_bp)
+        p1, p2, p3 = st.columns(3)
+        p1.metric("💰 Ingresos Condominio", f"$ {ing_p:,.2f}")
+        p2.metric("💸 Egresos / Gastos", f"$ {egr_p:,.2f}")
+        p3.metric("🏦 Saldo en Caja", f"$ {caja_p:,.2f}")
+        if mes_p:
+            st.caption("Comportamiento Mensual de Ingresos vs. Egresos ($):")
+            st.bar_chart(mes_p, color=["#16A34A", "#DC2626"])
+        st.download_button("📄 Descargar Libro Contable Oficial (PDF)", data=pdf_balance(d.get("condominio"), d.get("rif"), ing_p, egr_p, caja_p, cxc_p, t_bp, movs_p), file_name=f"Balance_{d.get('rif')}.pdf", mime="application/pdf", type="primary", use_container_width=True)
+        st.divider()
+        st.caption("Detalle de Gastos Registrados por la Junta:")
+        gsts_p = [x for x in reversed(supa("gastos_nube")) if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(d.get("rif")).strip().upper()]
+        if not gsts_p:
+            st.info("Sin gastos registrados aún.")
+        for g in gsts_p:
+            st.write(f"**{g.get('fecha')}** | **{g.get('categoria')}**: {g.get('descripcion')} — **{g.get('monto')}**")
     with t4:
         canal_p = 'mcd_' + hashlib.sha256(str(d.get('rif')).encode()).hexdigest()[:12]; st.info(f'🔔 **Recibe avisos en tu teléfono con la app cerrada (sin grupos):** Suscríbete gratis en la app **ntfy** al canal privado {canal_p} -> [Abrir canal de notificaciones](https://ntfy.sh/{canal_p})')
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
@@ -768,36 +818,34 @@ elif st.session_state.rol == "admin":
                 st.success("✅ Datos institucionales y saldos en Bs. actualizados en todo el condominio.")
     with a7:
         t_bal = obtener_tasa_bcv_live(950.65)
-        st.caption(f"Libro Contable en Tiempo Real — Ingresos, Egresos, Caja y Morosidad (Tasa BCV: Bs. {t_bal:,.2f})")
-        ing_usd = 0.0
-        movs_cont = []
-        for pr in supa("pagos_reportados_nube"):
-            if str(pr.get("rif") or pr.get("rif_condominio") or "").strip().upper() == str(rif_a).strip().upper() and str(pr.get("estado") or pr.get("estatus") or "").strip().upper() == "APROBADO":
-                m_v = float(pr.get("monto") or 0)
-                c_v = str(pr.get("cuenta") or "")
-                u_v = m_v if ("$" in c_v or "USD" in c_v.upper() or "DIVISA" in c_v.upper() or "ZELLE" in c_v.upper()) else round(m_v / t_bal, 2)
-                ing_usd = round(ing_usd + u_v, 2)
-                movs_cont.append(("INGRESO", str(pr.get("fecha","")), f"Pago {pr.get('codigo','')} (Ref: {pr.get('referencia','')})", u_v))
-        egr_usd = 0.0
-        for gs in [x for x in supa("gastos_nube") if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(rif_a).strip().upper()]:
-            m_txt = str(gs.get("monto") or "")
-            u_g = 0.0
-            if "($ " in m_txt:
-                try: u_g = float(m_txt.split("($ ")[1].split(")")[0].replace(",", ""))
-                except Exception: u_g = 0.0
-            else:
-                try: u_g = round(float("".join(ch for ch in m_txt if ch.isdigit() or ch == ".")) / t_bal, 2)
-                except Exception: u_g = 0.0
-            egr_usd = round(egr_usd + u_g, 2)
-            movs_cont.append(("EGRESO", str(gs.get("fecha","")), f"{gs.get('categoria','')}: {gs.get('descripcion','')}", u_g))
-        cxc_usd = round(sum(float(x.get("deuda_usd") or 0) for x in supa(f"inmuebles_nube?rif=eq.{rif_q}")), 2)
-        caja_usd = round(ing_usd - egr_usd, 2)
+        st.caption(f"Contabilidad en Tiempo Real — Ingresos, Egresos, Caja y Gráficos Mensuales (Tasa BCV: Bs. {t_bal:,.2f})")
+        ing_usd, egr_usd, caja_usd, cxc_usd, movs_cont, por_mes = calcular_contabilidad(rif_a, t_bal)
 
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("💰 Total Ingresos", f"$ {ing_usd:,.2f}", f"Bs. {ing_usd*t_bal:,.2f}")
         k2.metric("💸 Total Egresos", f"$ {egr_usd:,.2f}", f"Bs. {egr_usd*t_bal:,.2f}")
         k3.metric("🏦 Saldo en Caja", f"$ {caja_usd:,.2f}", f"Bs. {caja_usd*t_bal:,.2f}")
         k4.metric("⏳ Por Cobrar", f"$ {cxc_usd:,.2f}", f"Bs. {cxc_usd*t_bal:,.2f}")
+
+        if por_mes:
+            st.subheader("📊 Comportamiento Mensual: Ingresos vs. Egresos ($)")
+            st.bar_chart(por_mes, color=["#16A34A", "#DC2626"])
+
+        b_pdf, b_xls, b_pub = st.columns(3)
+        b_pdf.download_button("📄 Descargar Libro (PDF)", data=pdf_balance(adm.get("nombre"), rif_a, ing_usd, egr_usd, caja_usd, cxc_usd, t_bal, movs_cont), file_name=f"Balance_{rif_a}.pdf", mime="application/pdf", type="primary", use_container_width=True)
+        csv_lines = ["Tipo;Fecha;Concepto;Monto_USD;Monto_Bs"] + [f"{t};{f};{d.replace(';',',')};{u:.2f};{u*t_bal:.2f}" for t, f, d, u in movs_cont]
+        b_xls.download_button("📊 Exportar Excel (.csv)", data="\n".join(csv_lines).encode("utf-8-sig"), file_name=f"Libro_Contable_{rif_a}.csv", mime="text/csv", use_container_width=True)
+        if b_pub.button("📢 Notificar Cierre a Vecinos", use_container_width=True):
+            fch_c = datetime.now().strftime("%d/%m/%Y")
+            tt_c = f"Cierre Contable Disponible ({fch_c})"
+            ms_c = f"Ya esta disponible el Balance General y Libro Contable en tu pestana Gastos y Balance. Ingresos: $ {ing_usd:,.2f} | Egresos: $ {egr_usd:,.2f} | Saldo en Caja: $ {caja_usd:,.2f}."
+            supa("avisos_nube", "POST", {"rif": rif_a, "fecha": fch_c, "titulo": tt_c, "mensaje": ms_c, "urgente": 0})
+            canal_ntfy = "mcd_" + hashlib.sha256(str(rif_a).encode()).hexdigest()[:12]
+            try:
+                requests.post(f"https://ntfy.sh{canal_ntfy}", data=ms_c.encode("utf-8"), headers={"Title": f"CIERRE CONTABLE - {adm.get('nombre')}".encode("latin-1","replace"), "Priority": "high", "Tags": "bar_chart"}, timeout=5)
+            except Exception:
+                pass
+            st.success("✅ Cierre publicado y notificado a todos los propietarios (app + Push).")
 
         st.divider()
         st.caption("Detalle de Movimientos Contables (Ingresos y Egresos):")
@@ -868,6 +916,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
