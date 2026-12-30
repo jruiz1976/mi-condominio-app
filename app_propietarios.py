@@ -259,6 +259,17 @@ def calcular_contabilidad(rif_str, tasa):
     cxc_usd = round(sum(float(x.get("deuda_usd") or 0) for x in supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif_u)}")), 2)
     return ing_usd, egr_usd, round(ing_usd - egr_usd, 2), cxc_usd, movs, por_mes
 
+def graficar_mensual(d_m):
+    import pandas as pd
+    ms = {"01":"01-Ene","02":"02-Feb","03":"03-Mar","04":"04-Abr","05":"05-May","06":"06-Jun","07":"07-Jul","08":"08-Ago","09":"09-Sep","10":"10-Oct","11":"11-Nov","12":"12-Dic"}
+    fl = { (f"{ms.get(k[:2],k[:2])} {k[3:]}" if len(k)==7 else k): d_m[k] for k in sorted(d_m.keys(), key=lambda x: (x[3:7]+x[0:2]) if len(x)==7 else x) }
+    st.bar_chart(pd.DataFrame.from_dict(fl, orient="index"), color=["#DC2626", "#16A34A"])
+
+def pdf_balance(condo, rif, ing_usd, egr_usd, caja_usd, cxc_usd, tasa, movs_cont):
+    pdf = FPDF(); pdf.add_page(); pdf.set_fill_color(15, 23, 42); pdf.rect(10, 10, 190, 30, "F"); pdf.set_text_color(255, 255, 255); pdf.set_y(15); pdf.set_font("Helvetica", "B", 14); pdf.cell(0, 7, str(condo).upper().encode("latin-1","replace").decode("latin-1"), ln=True, align="C"); pdf.set_font("Helvetica", "", 9); pdf.cell(0, 6, f"RIF: {rif} | BALANCE CONTABLE (TASA BCV: Bs. {tasa:,.2f})", ln=True, align="C"); pdf.ln(14); pdf.set_text_color(30, 41, 59); pdf.set_font("Helvetica", "B", 11); pdf.cell(0, 8, f"Ingresos: $ {ing_usd:,.2f} | Egresos: $ {egr_usd:,.2f} | Caja: $ {caja_usd:,.2f} | Por Cobrar: $ {cxc_usd:,.2f}", ln=True); pdf.ln(4); pdf.set_font("Helvetica", "", 8)
+    for t, f, d, u in movs_cont[:35]: pdf.cell(0, 6, f"[{t}] {f} | {d} | $ {u:,.2f}".encode("latin-1","replace").decode("latin-1"), ln=True)
+    out = pdf.output(); return bytes(out) if isinstance(out, (bytes, bytearray)) else out.encode("latin-1")
+
 def pdf_solvencia(d):
     condo = str(d.get("condominio", "CONDOMINIO")).upper()
     rif = str(d.get("rif", "")).upper()
@@ -566,7 +577,7 @@ elif st.session_state.rol == "prop":
         p3.metric("🏦 Saldo en Caja", f"$ {caja_p:,.2f}")
         if mes_p:
             st.caption("Comportamiento Mensual de Ingresos vs. Egresos ($):")
-            st.bar_chart(mes_p, color=["#16A34A", "#DC2626"])
+            graficar_mensual(mes_p)
         st.download_button("📄 Descargar Libro Contable Oficial (PDF)", data=pdf_balance(d.get("condominio"), d.get("rif"), ing_p, egr_p, caja_p, cxc_p, t_bp, movs_p), file_name=f"Balance_{d.get('rif')}.pdf", mime="application/pdf", type="primary", use_container_width=True)
         st.divider()
         st.caption("Detalle de Gastos Registrados por la Junta:")
@@ -829,7 +840,7 @@ elif st.session_state.rol == "admin":
 
         if por_mes:
             st.subheader("📊 Comportamiento Mensual: Ingresos vs. Egresos ($)")
-            st.bar_chart(por_mes, color=["#16A34A", "#DC2626"])
+            graficar_mensual(por_mes)
 
         b_pdf, b_xls, b_pub = st.columns(3)
         b_pdf.download_button("📄 Descargar Libro (PDF)", data=pdf_balance(adm.get("nombre"), rif_a, ing_usd, egr_usd, caja_usd, cxc_usd, t_bal, movs_cont), file_name=f"Balance_{rif_a}.pdf", mime="application/pdf", type="primary", use_container_width=True)
@@ -916,6 +927,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
