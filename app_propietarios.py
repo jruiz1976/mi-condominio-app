@@ -39,12 +39,19 @@ SUPABASE_URL = "https://" + "atlyxdywhmrvlaihjyfj" + ".supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bHl4ZHl3aG1ydmxhaWhqeWZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTYxNzMsImV4cCI6MjExMTU3MjE3M30.680mx_Ki-3SkQfIr389V8PGO7-N1wHI7UivzV_leS2k"
 CLAVE_PROVEEDOR = "CONDOMINIO_VE_2026_JRUIZ"
 
-@st.cache_data(ttl=600, show_spinner=False)
+import ssl
+
+@st.cache_data(ttl=300, show_spinner=False)
 def obtener_tasa_bcv_live(respaldo=930.0):
-    for url_api in ["https://dolarapi.com", "https://pydolarve.org"]:
+    ctx = ssl._create_unverified_context()
+    urls = [
+        "https://dolarapi.com",
+        "https://pydolarve.org"
+    ]
+    for u in urls:
         try:
-            req = urllib.request.Request(url_api, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=6) as r:
+            req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=8, context=ctx) as r:
                 data = json.loads(r.read().decode("utf-8"))
                 val = float(data.get("promedio") or data.get("price") or data.get("venta") or 0)
                 if val > 1:
@@ -472,7 +479,6 @@ elif st.session_state.rol == "prop":
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t5:
         boton_huella_registro(d['rif'], d['codigo'])
-        boton_huella_registro(d['rif'], d['codigo'])
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
         with st.form("f_pn", clear_on_submit=True):
             pa = st.text_input("Clave / PIN Actual", type="password").strip()
@@ -674,6 +680,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
