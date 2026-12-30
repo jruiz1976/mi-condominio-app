@@ -94,6 +94,7 @@ if st.session_state.rol is None:
                 s_nom = st.text_input("Tu Nombre y Teléfono").strip()
                 if st.form_submit_button("Enviar Solicitud a la Junta", use_container_width=True):
                     if rif and s_inm and s_nom:
+                        if any(str(x.get("titulo","")).strip() == f"[RESET_PROP] {s_inm}" for x in supa(f"avisos_nube?rif=eq.{urllib.parse.quote(rif)}")): st.info("Ya tienes una solicitud de reseteo en proceso. Espera a que la Junta la atienda."); st.stop()
                         supa("avisos_nube", "POST", {"rif": rif, "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"), "titulo": f"[RESET_PROP] {s_inm}", "mensaje": f"Propietario: {s_nom} solicita reseteo de clave.", "urgente": 1})
                         st.success("✅ Solicitud enviada a tu Junta de Condominio.")
                     else:
@@ -365,6 +366,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
