@@ -505,7 +505,7 @@ elif st.session_state.rol == "admin":
     st.subheader(f"🏢 Junta: {adm.get('nombre')} ({rif_a})")
     a1, a2, a3, a4, a5, a6 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave", "⚙️ Datos"])
     with a1:
-        pends = supa(f"pagos_reportados?rif=eq.{rif_q}&estatus=eq.PENDIENTE")
+        pends = [x for x in supa(f"pagos_reportados?rif=eq.{rif_q}") if str(x.get("estado") or x.get("estatus") or "PENDIENTE").upper() == "PENDIENTE"]
         if not pends: st.info("No hay pagos pendientes por aprobar.")
         for idx, pg in enumerate(pends):
             cod_pg = str(pg.get("codigo", "")).strip()
@@ -525,10 +525,10 @@ elif st.session_state.rol == "admin":
                 rec_nro = f"WEB-{idx+1}-{ref_pg[-4:]}"
                 mto_txt = f"$ {abono_usd:,.2f}" if abono_usd == mto_pg else f"Bs. {mto_pg:,.2f} ($ {abono_usd:,.2f})"
                 supa("pagos_nube", "POST", {"rif": rif_a, "codigo": cod_pg, "recibo": rec_nro, "fecha": fch_pg, "referencia": ref_pg, "monto": mto_txt})
-                supa(f"pagos_reportados?rif=eq.{rif_q}&referencia=eq.{urllib.parse.quote(ref_pg)}", "PATCH", {"estatus": "APROBADO"})
+                supa(f"pagos_reportados?rif=eq.{rif_q}&referencia=eq.{urllib.parse.quote(ref_pg)}", "PATCH", {"estado": "APROBADO"})
                 st.rerun()
             if b2.button("❌ Rechazar", key=f"no_{idx}_{ref_pg}", use_container_width=True):
-                supa(f"pagos_reportados?rif=eq.{rif_q}&referencia=eq.{urllib.parse.quote(ref_pg)}", "PATCH", {"estatus": "RECHAZADO"})
+                supa(f"pagos_reportados?rif=eq.{rif_q}&referencia=eq.{urllib.parse.quote(ref_pg)}", "PATCH", {"estado": "RECHAZADO"})
                 st.rerun()
 
     with a2:
@@ -721,6 +721,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
