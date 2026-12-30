@@ -558,7 +558,7 @@ elif st.session_state.rol == "admin":
         st.session_state.rol = None
         st.rerun()
     st.subheader(f"🏢 Junta: {adm.get('nombre')} ({rif_a})")
-    a1, a2, a3, a4, a5, a6 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave", "⚙️ Datos"])
+    a1, a2, a3, a4, a5, a6, a7 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📊 Balance", "📢 Avisos", "🔐 Clave", "⚙️ Datos"])
     with a1:
         todos_pg = supa("pagos_reportados_nube")
         pends = [x for x in todos_pg if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(rif_a).strip().upper() and str(x.get("estado") or x.get("estatus") or "PENDIENTE").strip().upper() not in ("APROBADO", "RECHAZADO")]
@@ -708,7 +708,7 @@ elif st.session_state.rol == "admin":
 
         st.divider()
         st.caption("Últimos gastos registrados:")
-        for idx_g, gs in enumerate(supa(f"gastos_nube?rif=eq.{rif_q}&order=id.desc&limit=10")):
+        for idx_g, gs in enumerate(list(reversed(supa(f"gastos_nube?rif=eq.{rif_q}")))[:10]):
             st.write(f"**{gs.get('fecha')}** | **{gs.get('categoria')}** — {gs.get('descripcion')} | **{gs.get('monto')}**")
             st.download_button("📥 PDF", data=pdf_gasto(adm.get("nombre"), rif_a, gs.get("fecha",""), gs.get("categoria",""), gs.get("descripcion",""), "", gs.get("monto",""), False), file_name=f"Gasto_{idx_g+1}.pdf", mime="application/pdf", key=f"dlg_{idx_g}")
     with a4:
@@ -766,6 +766,44 @@ elif st.session_state.rol == "admin":
                     n_bs = round(float(item.get("deuda_usd", 0)) * tasa_n, 2)
                     supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
                 st.success("✅ Datos institucionales y saldos en Bs. actualizados en todo el condominio.")
+    with a7:
+        t_bal = obtener_tasa_bcv_live(950.65)
+        st.caption(f"Libro Contable en Tiempo Real — Ingresos, Egresos, Caja y Morosidad (Tasa BCV: Bs. {t_bal:,.2f})")
+        ing_usd = 0.0
+        movs_cont = []
+        for pr in supa("pagos_reportados_nube"):
+            if str(pr.get("rif") or pr.get("rif_condominio") or "").strip().upper() == str(rif_a).strip().upper() and str(pr.get("estado") or pr.get("estatus") or "").strip().upper() == "APROBADO":
+                m_v = float(pr.get("monto") or 0)
+                c_v = str(pr.get("cuenta") or "")
+                u_v = m_v if ("$" in c_v or "USD" in c_v.upper() or "DIVISA" in c_v.upper() or "ZELLE" in c_v.upper()) else round(m_v / t_bal, 2)
+                ing_usd = round(ing_usd + u_v, 2)
+                movs_cont.append(("INGRESO", str(pr.get("fecha","")), f"Pago {pr.get('codigo','')} (Ref: {pr.get('referencia','')})", u_v))
+        egr_usd = 0.0
+        for gs in supa(f"gastos_nube?rif=eq.{rif_q}"):
+            m_txt = str(gs.get("monto") or "")
+            u_g = 0.0
+            if "($ " in m_txt:
+                try: u_g = float(m_txt.split("($ ")[1].split(")")[0].replace(",", ""))
+                except Exception: u_g = 0.0
+            else:
+                try: u_g = round(float("".join(ch for ch in m_txt if ch.isdigit() or ch == ".")) / t_bal, 2)
+                except Exception: u_g = 0.0
+            egr_usd = round(egr_usd + u_g, 2)
+            movs_cont.append(("EGRESO", str(gs.get("fecha","")), f"{gs.get('categoria','')}: {gs.get('descripcion','')}", u_g))
+        cxc_usd = round(sum(float(x.get("deuda_usd") or 0) for x in supa(f"inmuebles_nube?rif=eq.{rif_q}")), 2)
+        caja_usd = round(ing_usd - egr_usd, 2)
+
+        k1, k2, k3, k4 = st.columns(4)
+        k1.metric("💰 Total Ingresos", f"$ {ing_usd:,.2f}", f"Bs. {ing_usd*t_bal:,.2f}")
+        k2.metric("💸 Total Egresos", f"$ {egr_usd:,.2f}", f"Bs. {egr_usd*t_bal:,.2f}")
+        k3.metric("🏦 Saldo en Caja", f"$ {caja_usd:,.2f}", f"Bs. {caja_usd*t_bal:,.2f}")
+        k4.metric("⏳ Por Cobrar", f"$ {cxc_usd:,.2f}", f"Bs. {cxc_usd*t_bal:,.2f}")
+
+        st.divider()
+        st.caption("Detalle de Movimientos Contables (Ingresos y Egresos):")
+        for tipo_m, f_m, d_m, u_m in movs_cont:
+            ico = "🟢" if tipo_m == "INGRESO" else "🔴"
+            st.write(f"{ico} **{tipo_m}** | {f_m} | {d_m} | **$ {u_m:,.2f}** (Bs. {u_m*t_bal:,.2f})")
 elif st.session_state.rol == "prov":
     if st.button("🚪 Salir del Panel Maestro", use_container_width=True):
         st.session_state.rol = None
@@ -830,6 +868,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
