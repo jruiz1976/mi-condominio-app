@@ -544,7 +544,7 @@ elif st.session_state.rol == "admin":
             tb = st.number_input("Tasa BCV (Bs.)", min_value=1.0, value=float(t_hoy), step=1.0)
             reiniciar_clv = st.checkbox("Nuevo propietario (asignar clave temporal Temp2026* para primer ingreso)", value=False) if it_ed else False
 
-            if st.form_submit_button("💾 Guardar Cambios del Inmueble", type="primary", use_container_width=True):
+            if st.form_submit_button("Guardar Cambios del Inmueble", type="primary", use_container_width=True):
                 cod_final = str(it_ed.get("codigo")) if it_ed else ci
                 if cod_final and pi:
                     payload = {
@@ -707,6 +707,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
