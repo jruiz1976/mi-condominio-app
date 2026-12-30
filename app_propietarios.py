@@ -2,6 +2,37 @@
 import json, urllib.request, urllib.parse
 from datetime import datetime, timedelta
 from fpdf import FPDF
+import re
+
+def validar_fortaleza(clave):
+    s = str(clave or "")
+    if len(s) < 8:
+        return False, "Debe tener al menos 8 caracteres."
+    if not re.search(r"[A-Z]", s):
+        return False, "Debe incluir al menos una letra MAYÚSCULA."
+    if not re.search(r"[a-z]", s):
+        return False, "Debe incluir al menos una letra minúscula."
+    if not re.search(r"[0-9]", s):
+        return False, "Debe incluir al menos un número."
+    if not re.search(r"[^A-Za-z0-9]", s):
+        return False, "Debe incluir al menos un carácter especial (Ej: @ # $ % & * !)."
+    return True, "OK"
+import hashlib, hmac, os
+
+SALT_SAAS = "COND_VE_2026_BANK_SALT_"
+
+def cifrar_clave(txt):
+    h = hashlib.sha256((SALT_SAAS + str(txt).strip()).encode("utf-8")).hexdigest()
+    return "sha256$" + h
+
+def verificar_clave(ingresada, guardada):
+    ing = str(ingresada or "").strip()
+    grd = str(guardada or "").strip()
+    if not ing or not grd:
+        return False
+    if grd.startswith("sha256$"):
+        return hmac.compare_digest(cifrar_clave(ing), grd)
+    return hmac.compare_digest(ing, grd)
 
 st.set_page_config(page_title="Mi Condominio Digital", page_icon="🏙️", layout="centered")
 SUPABASE_URL = "https://" + "atlyxdywhmrvlaihjyfj" + ".supabase.co"
@@ -56,32 +87,97 @@ if st.session_state.rol is None:
         opc = {f"{c['nombre']} ({c['rif']})": c['rif'] for c in condos}
         rif = opc[st.selectbox("Condominio", list(opc.keys()))] if opc else st.text_input("RIF / ID Condominio").strip().upper()
         cod = st.text_input("Código Inmueble (Ej: 24-B)").strip().upper()
-        pin = st.text_input("PIN Personal", type="password").strip()
+        pin = st.text_input("Clave / PIN Personal", type="password").strip()
+        with st.expander("🆘 ¿Olvidaste tu clave? Solicitar reseteo a la Junta"):
+            with st.form("f_sol_rst_p", clear_on_submit=True):
+                s_inm = st.text_input("Tu Código de Inmueble (Ej: 24-B)").strip().upper()
+                s_nom = st.text_input("Tu Nombre y Teléfono").strip()
+                if st.form_submit_button("Enviar Solicitud a la Junta", use_container_width=True):
+                    if rif and s_inm and s_nom:
+                        supa("avisos_nube", "POST", {"rif": rif, "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"), "titulo": f"[RESET_PROP] {s_inm}", "mensaje": f"Propietario: {s_nom} solicita reseteo de clave.", "urgente": 1})
+                        st.success("✅ Solicitud enviada a tu Junta de Condominio.")
+                    else:
+                        st.error("Completa tu inmueble y nombre.")
         if st.button("INGRESAR", type="primary", use_container_width=True):
             res = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif)}&codigo=eq.{urllib.parse.quote(cod)}")
             if not res: st.error("Inmueble no encontrado.")
-            elif pin != str(res[0].get("pin") or "1234"): st.error("PIN incorrecto.")
+            elif not verificar_clave(pin, res[0].get("pin") or "1234"): st.error("PIN incorrecto.")
             else:
-                st.session_state.inm = res[0]
+                st.session_state.inm = res[0]; st.session_state["forzar_cambio"] = not str(res[0].get("pin") or "1234").startswith("sha256$")
                 st.session_state.rol = "prop"
                 st.rerun()
     elif rol == "🏢 Junta / Administración":
         opc = {f"{c['nombre']} ({c['rif']})": c for c in condos}
         sel = opc[st.selectbox("Condominio", list(opc.keys()))] if opc else None
         clv = st.text_input("Clave de Administración", type="password").strip()
+        with st.expander("🆘 ¿Olvidaste tu clave? Solicitar reseteo al Proveedor"):
+            with st.form("f_sol_rst_a", clear_on_submit=True):
+                sa_nom = st.text_input("Tu Nombre y Teléfono de contacto").strip()
+                if st.form_submit_button("Enviar Solicitud al Proveedor", use_container_width=True):
+                    if sel and sa_nom:
+                        supa("avisos_nube", "POST", {"rif": "SOLICITUD_SAAS", "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"), "titulo": f"[RESET_ADMIN] {sel['rif']}", "mensaje": f"{sel['nombre']} - Contacto: {sa_nom}", "urgente": 1})
+                        st.success("✅ Solicitud enviada al Proveedor del Sistema.")
+                    else:
+                        st.error("Ingresa tu nombre y teléfono.")
         if st.button("ENTRAR COMO ADMINISTRACIÓN", type="primary", use_container_width=True):
-            if sel and clv == str(sel.get("clave_admin") or "admin1234"):
-                st.session_state.adm = sel
+            if sel and verificar_clave(clv, sel.get("clave_admin") or "admin1234"):
+                st.session_state.adm = sel; st.session_state["forzar_cambio"] = not str(sel.get("clave_admin") or "admin1234").startswith("sha256$")
                 st.session_state.rol = "admin"
                 st.rerun()
             else: st.error("Clave incorrecta.")
     else:
         clv_p = st.text_input("Clave Maestra Proveedor SaaS", type="password").strip()
         if st.button("ENTRAR AL PANEL MAESTRO", type="primary", use_container_width=True):
-            if clv_p == CLAVE_PROVEEDOR:
+            cfg_s = supa("licencias_condominios?rif=eq.CONFIG_SAAS"); real_p = str(cfg_s[0].get("clave_admin")) if cfg_s else CLAVE_PROVEEDOR
+            if verificar_clave(clv_p, real_p):
                 st.session_state.rol = "prov"
                 st.rerun()
             else: st.error("Clave maestra incorrecta.")
+elif st.session_state.get("forzar_cambio"):
+    st.warning("🔒 **Primer Ingreso / Clave Temporal Detectada:** Por seguridad de tu cuenta, debes establecer tu clave personal definitiva antes de continuar.")
+    st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
+    with st.form("f_forzar_primer_ingreso"):
+        c_act = st.text_input("Clave Temporal Actual", type="password").strip()
+        c_nva = st.text_input("Nueva Clave Definitiva", type="password").strip()
+        c_cnf = st.text_input("Confirmar Nueva Clave", type="password").strip()
+        b_ok, b_cancel = st.columns(2)
+        guardar_f = b_ok.form_submit_button("✅ Guardar y Entrar", type="primary", use_container_width=True)
+        salir_f = b_cancel.form_submit_button("🚪 Cancelar", use_container_width=True)
+        if salir_f:
+            st.session_state.rol = None
+            st.session_state["forzar_cambio"] = False
+            st.rerun()
+        if guardar_f:
+            ok_f, msg_f = validar_fortaleza(c_nva)
+            if st.session_state.rol == "prop":
+                d = st.session_state.inm
+                if not verificar_clave(c_act, d.get("pin") or "1234"):
+                    st.error("❌ La clave temporal actual es incorrecta.")
+                elif not ok_f:
+                    st.error(f"⚠️ Clave débil: {msg_f}")
+                elif c_nva != c_cnf:
+                    st.error("❌ La confirmación no coincide.")
+                else:
+                    h_p = cifrar_clave(c_nva)
+                    supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(d['rif'])}&codigo=eq.{urllib.parse.quote(d['codigo'])}", "PATCH", {"pin": h_p})
+                    st.session_state.inm["pin"] = h_p
+                    st.session_state["forzar_cambio"] = False
+                    st.rerun()
+            elif st.session_state.rol == "admin":
+                adm = st.session_state.adm
+                if not verificar_clave(c_act, adm.get("clave_admin") or "admin1234"):
+                    st.error("❌ La clave temporal actual es incorrecta.")
+                elif not ok_f:
+                    st.error(f"⚠️ Clave débil: {msg_f}")
+                elif c_nva != c_cnf:
+                    st.error("❌ La confirmación no coincide.")
+                else:
+                    h_a = cifrar_clave(c_nva)
+                    supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(adm['rif'])}", "PATCH", {"clave_admin": h_a})
+                    st.session_state.adm["clave_admin"] = h_a
+                    st.session_state["forzar_cambio"] = False
+                    st.rerun()
+
 elif st.session_state.rol == "prop":
     d = st.session_state.inm
     rif_q = urllib.parse.quote(d["rif"])
@@ -111,15 +207,27 @@ elif st.session_state.rol == "prop":
         for g in supa(f"movimientos_nube?rif=eq.{rif_q}&tipo=eq.Egreso&order=id.desc&limit=20"):
             st.write(f"**{g.get('categoria')}** — {g.get('descripcion')} ({g.get('fecha')}) | **{g.get('monto_txt')}**")
     with t4:
-        for a in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15"):
+        for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t5:
+        st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
         with st.form("f_pn", clear_on_submit=True):
-            np = st.text_input("Nuevo PIN", type="password").strip()
-            if st.form_submit_button("Guardar PIN", type="primary") and len(np) >= 4:
-                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"pin": np})
-                st.success("✅ PIN actualizado.")
-
+            pa = st.text_input("Clave / PIN Actual", type="password").strip()
+            np = st.text_input("Nueva Clave de Acceso", type="password").strip()
+            nc = st.text_input("Confirmar Nueva Clave", type="password").strip()
+            if st.form_submit_button("Guardar Clave Cifrada", type="primary", use_container_width=True):
+                ok_f, msg_f = validar_fortaleza(np)
+                if not verificar_clave(pa, d.get("pin") or "1234"):
+                    st.error("❌ La clave actual es incorrecta.")
+                elif not ok_f:
+                    st.error(f"⚠️ Clave débil: {msg_f}")
+                elif np != nc:
+                    st.error("❌ La confirmación no coincide.")
+                else:
+                    h_pin = cifrar_clave(np)
+                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"pin": h_pin})
+                    st.session_state.inm["pin"] = h_pin
+                    st.success("🔒 Clave actualizada y cifrada de forma cifrada (SHA-256).")
 elif st.session_state.rol == "admin":
     adm = st.session_state.adm
     rif_a = adm["rif"]
@@ -128,7 +236,7 @@ elif st.session_state.rol == "admin":
         st.session_state.rol = None
         st.rerun()
     st.subheader(f"🏢 Junta: {adm.get('nombre')} ({rif_a})")
-    a1, a2, a3, a4 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos"])
+    a1, a2, a3, a4, a5 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave"])
     with a1:
         reps = supa(f"pagos_reportados_nube?rif=eq.{rif_q}&estado=eq.En%20Revision&order=id.desc")
         if not reps: st.info("No hay pagos pendientes.")
@@ -150,7 +258,12 @@ elif st.session_state.rol == "admin":
                 st.success("Guardado.")
                 st.rerun()
         for it in supa(f"inmuebles_nube?rif=eq.{rif_q}&order=codigo.asc"):
-            st.write(f"**{it.get('codigo')}** — {it.get('propietario')} | Debe: **$ {float(it.get('deuda_usd', 0)):,.2f}**")
+            ci_it = it.get("codigo", "")
+            col_i1, col_i2 = st.columns([3, 1])
+            col_i1.write(f"**{ci_it}** — {it.get('propietario')} | Debe: **$ {float(it.get('deuda_usd', 0)):,.2f}**")
+            if col_i2.button("🔄 Reset Clave", key=f"rst_i_{ci_it}", use_container_width=True):
+                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(ci_it)}", "PATCH", {"pin": "Temp2026*"})
+                st.info(f"🔑 Clave temporal asignada al inmueble **{ci_it}**: `Temp2026*` (deberá cambiarla al entrar).")
     with a3:
         with st.form("f_gs", clear_on_submit=True):
             ct = st.text_input("Categoría").strip()
@@ -167,11 +280,58 @@ elif st.session_state.rol == "admin":
                 supa("avisos_nube", "POST", {"rif": rif_a, "fecha": datetime.now().strftime("%d/%m/%Y"), "titulo": tt, "mensaje": ms, "urgente": 0})
                 st.success("Enviado.")
 
+    with a5:
+        st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
+        with st.form("f_clv_adm", clear_on_submit=True):
+            ca_a = st.text_input("Clave de Administración Actual", type="password").strip()
+            cn_a = st.text_input("Nueva Clave de Administración", type="password").strip()
+            cc_a = st.text_input("Confirmar Nueva Clave", type="password").strip()
+            if st.form_submit_button("Actualizar Clave de Junta Cifrada", type="primary", use_container_width=True):
+                ok_f, msg_f = validar_fortaleza(cn_a)
+                if not verificar_clave(ca_a, adm.get("clave_admin") or "admin1234"):
+                    st.error("❌ La clave actual es incorrecta.")
+                elif not ok_f:
+                    st.error(f"⚠️ Clave débil: {msg_f}")
+                elif cn_a != cc_a:
+                    st.error("❌ La confirmación no coincide.")
+                else:
+                    h_adm = cifrar_clave(cn_a)
+                    supa(f"licencias_condominios?rif=eq.{rif_q}", "PATCH", {"clave_admin": h_adm})
+                    st.session_state.adm["clave_admin"] = h_adm
+                    st.success("🔒 Clave de Administración actualizada y cifrada de forma cifrada (SHA-256).")
 elif st.session_state.rol == "prov":
     if st.button("🚪 Salir del Panel Maestro", use_container_width=True):
         st.session_state.rol = None
         st.rerun()
     st.subheader("🛡️ Panel Maestro Proveedor SaaS")
+    sols_a = [x for x in supa("avisos_nube?rif=eq.SOLICITUD_SAAS&order=id.desc") if str(x.get("titulo","")).startswith("[RESET_ADMIN]")]
+    for sa in sols_a:
+        r_sol = str(sa.get("titulo","")).replace("[RESET_ADMIN]","").strip()
+        st.warning(f"🔔 **Solicitud de Junta ({r_sol}):** {sa.get('mensaje')}")
+        if st.button(f"🔑 Asignar Junta2026* a {r_sol}", key=f"ap_rsta_{sa['id']}"):
+            supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(r_sol)}", "PATCH", {"clave_admin": "Junta2026*"})
+            supa(f"avisos_nube?id=eq.{sa['id']}", "DELETE")
+            st.session_state.msg_prov = f"🔑 Clave temporal Junta2026* asignada a {r_sol}."
+            st.rerun()
+    with st.expander("🔑 Cambiar mi Clave Maestra SaaS (Alta Seguridad SHA-256)"):
+        st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
+        with st.form("f_chg_saas", clear_on_submit=True):
+            ca_s = st.text_input("Clave Maestra Actual", type="password").strip()
+            cn_s = st.text_input("Nueva Clave Maestra", type="password").strip()
+            cc_s = st.text_input("Confirmar Nueva Clave Maestra", type="password").strip()
+            if st.form_submit_button("Actualizar Clave Maestra Cifrada", type="primary", use_container_width=True):
+                cfg_s = supa("licencias_condominios?rif=eq.CONFIG_SAAS")
+                real_p = str(cfg_s[0].get("clave_admin")) if cfg_s else CLAVE_PROVEEDOR
+                ok_f, msg_f = validar_fortaleza(cn_s)
+                if not verificar_clave(ca_s, real_p):
+                    st.error("❌ La clave maestra actual es incorrecta.")
+                elif not ok_f:
+                    st.error(f"⚠️ Clave débil: {msg_f}")
+                elif cn_s != cc_s:
+                    st.error("❌ La confirmación no coincide con la nueva clave.")
+                else:
+                    supa("licencias_condominios", "POST", [{"rif": "CONFIG_SAAS", "nombre": "CONFIGURACION PROVEEDOR", "estado": "CONFIG", "vence": "31/12/2099", "clave_admin": cifrar_clave(cn_s)}], prefer="resolution=merge-duplicates")
+                    st.success("🔒 Clave maestra actualizada y cifrada de forma cifrada (SHA-256).")
     with st.form("f_prv", clear_on_submit=True):
         nr = st.text_input("RIF, Cédula o Código").strip().upper()
         nn = st.text_input("Nombre del Condominio").strip()
@@ -185,19 +345,30 @@ elif st.session_state.rol == "prov":
         st.warning(st.session_state.msg_prov)
         st.session_state.msg_prov = None
 
-    for c in supa("licencias_condominios?order=nombre.asc"):
+    for c in [x for x in supa("licencias_condominios?order=nombre.asc") if x.get("rif") != "CONFIG_SAAS"]:
         rf = c.get("rif", "")
         nm = c.get("nombre", "")
         st.write(f"**{nm}** (`{rf}`) — **{c.get('estado')}** (Vence: {c.get('vence')})")
-        c1, c2 = st.columns(2)
+        c1, c2, c3 = st.columns(3)
         if c1.button("✅ Activar", key=f"a_{rf}", use_container_width=True):
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "ACTIVO"})
             st.session_state.msg_prov = f"✅ El condominio {nm} ({rf}) fue ACTIVADO."
             st.rerun()
-        if c2.button("⛔ Pausar Servicio", key=f"s_{rf}", use_container_width=True):
+        if c2.button("🔑 Reset Clave", key=f"r_{rf}", use_container_width=True):
+            supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"clave_admin": "Junta2026*"})
+            st.session_state.msg_prov = f"🔑 Clave temporal de junta asignada a {nm} ({rf}): Junta2026* (deberá cambiarla al entrar)."
+            st.rerun()
+        if c3.button("⛔ Pausar Servicio", key=f"s_{rf}", use_container_width=True):
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
+
+
+
+
+
 
 
 
