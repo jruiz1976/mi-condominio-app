@@ -221,50 +221,65 @@ if st.session_state.rol is None:
                 st.rerun()
             else: st.error("Clave maestra incorrecta.")
 elif st.session_state.get("forzar_cambio"):
-    st.warning("🔒 **Primer Ingreso / Clave Temporal Detectada:** Por seguridad de tu cuenta, debes establecer tu clave personal definitiva antes de continuar.")
-    st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
+    st.warning("Configuracion de Seguridad Obligatoria: Establece tu clave definitiva y tu Pregunta Secreta antes de continuar.")
+    st.info("Requisitos de clave: Minimo 8 caracteres, al menos 1 MAYUSCULA, 1 minuscula, 1 numero y 1 caracter especial (@ # $ % & * !).")
     with st.form("f_forzar_primer_ingreso"):
-        c_act = st.text_input("Clave Temporal Actual", type="password").strip()
+        c_act = st.text_input("Clave Actual (la que acabas de usar para entrar)", type="password").strip()
         c_nva = st.text_input("Nueva Clave Definitiva", type="password").strip()
         c_cnf = st.text_input("Confirmar Nueva Clave", type="password").strip()
+        st.divider()
+        st.caption("Configura tu Pregunta Secreta (te la pediremos si alguna vez olvidas tu clave):")
+        p_sec = st.selectbox("Pregunta de Seguridad", [
+            "¿Nombre de tu primera mascota?",
+            "¿Ciudad donde naciste?",
+            "¿Segundo nombre de tu madre?",
+            "¿Nombre de tu escuela primaria?",
+            "¿Marca de tu primer vehiculo?"
+        ])
+        r_sec = st.text_input("Tu Respuesta Secreta (min. 3 letras)", type="password").strip()
         b_ok, b_cancel = st.columns(2)
-        guardar_f = b_ok.form_submit_button("✅ Guardar y Entrar", type="primary", use_container_width=True)
-        salir_f = b_cancel.form_submit_button("🚪 Cancelar", use_container_width=True)
+        guardar_f = b_ok.form_submit_button("Guardar y Entrar", type="primary", use_container_width=True)
+        salir_f = b_cancel.form_submit_button("Cancelar", use_container_width=True)
         if salir_f:
             st.session_state.rol = None
             st.session_state["forzar_cambio"] = False
             st.rerun()
         if guardar_f:
             ok_f, msg_f = validar_fortaleza(c_nva)
-            if st.session_state.rol == "prop":
+            if len(r_sec) < 3:
+                st.error("Escribe una respuesta secreta de al menos 3 caracteres.")
+            elif st.session_state.rol == "prop":
                 d = st.session_state.inm
                 if not verificar_clave(c_act, d.get("pin") or "1234"):
-                    st.error("❌ La clave temporal actual es incorrecta.")
+                    st.error("La clave actual es incorrecta.")
                 elif not ok_f:
-                    st.error(f"⚠️ Clave débil: {msg_f}")
+                    st.error(f"Clave debil: {msg_f}")
                 elif c_nva != c_cnf:
-                    st.error("❌ La confirmación no coincide.")
+                    st.error("La confirmacion no coincide.")
                 else:
                     h_p = cifrar_clave(c_nva)
-                    supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(d['rif'])}&codigo=eq.{urllib.parse.quote(d['codigo'])}", "PATCH", {"pin": h_p})
+                    h_r = cifrar_clave(r_sec.lower())
+                    supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(d['rif'])}&codigo=eq.{urllib.parse.quote(d['codigo'])}", "PATCH", {"pin": h_p, "preg_sec": p_sec, "resp_sec": h_r})
                     st.session_state.inm["pin"] = h_p
+                    st.session_state.inm["preg_sec"] = p_sec
                     st.session_state["forzar_cambio"] = False
                     st.rerun()
             elif st.session_state.rol == "admin":
                 adm = st.session_state.adm
                 if not verificar_clave(c_act, adm.get("clave_admin") or "admin1234"):
-                    st.error("❌ La clave temporal actual es incorrecta.")
+                    st.error("La clave actual es incorrecta.")
                 elif not ok_f:
-                    st.error(f"⚠️ Clave débil: {msg_f}")
+                    st.error(f"Clave debil: {msg_f}")
                 elif c_nva != c_cnf:
-                    st.error("❌ La confirmación no coincide.")
+                    st.error("La confirmacion no coincide.")
                 else:
                     h_a = cifrar_clave(c_nva)
-                    supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(adm['rif'])}", "PATCH", {"clave_admin": h_a})
+                    h_r = cifrar_clave(r_sec.lower())
+                    supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(adm['rif'])}", "PATCH", {"clave_admin": h_a, "preg_sec": p_sec, "resp_sec": h_r})
                     st.session_state.adm["clave_admin"] = h_a
+                    st.session_state.adm["preg_sec"] = p_sec
                     st.session_state["forzar_cambio"] = False
                     st.rerun()
-
 elif st.session_state.rol == "prop":
     d = st.session_state.inm
     rif_q = urllib.parse.quote(d["rif"])
@@ -461,6 +476,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
