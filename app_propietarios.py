@@ -89,16 +89,21 @@ if st.session_state.rol is None:
         cod = st.text_input("Código Inmueble (Ej: 24-B)").strip().upper()
         pin = st.text_input("Clave / PIN Personal", type="password").strip()
         with st.expander("🆘 ¿Olvidaste tu clave? Solicitar reseteo a la Junta"):
-            with st.form("f_sol_rst_p", clear_on_submit=True):
-                s_inm = st.text_input("Tu Código de Inmueble (Ej: 24-B)").strip().upper()
-                s_nom = st.text_input("Tu Nombre y Teléfono").strip()
-                if st.form_submit_button("Enviar Solicitud a la Junta", use_container_width=True):
-                    if rif and s_inm and s_nom:
-                        if any(str(x.get("titulo","")).strip() == f"[RESET_PROP] {s_inm}" for x in supa(f"avisos_nube?rif=eq.{urllib.parse.quote(rif)}")): st.info("Ya tienes una solicitud de reseteo en proceso. Espera a que la Junta la atienda."); st.stop()
-                        supa("avisos_nube", "POST", {"rif": rif, "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"), "titulo": f"[RESET_PROP] {s_inm}", "mensaje": f"Propietario: {s_nom} solicita reseteo de clave.", "urgente": 1})
-                        st.success("✅ Solicitud enviada a tu Junta de Condominio.")
-                    else:
-                        st.error("Completa tu inmueble y nombre.")
+            s_inm = st.text_input("1. Codigo de Inmueble", key="rst_inm_p").strip().upper()
+            if rif and s_inm:
+                inm_q = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif)}&codigo=eq.{urllib.parse.quote(s_inm)}")
+                if not inm_q: st.warning("Inmueble no encontrado.")
+                elif inm_q[0].get("preg_sec") and inm_q[0].get("resp_sec"):
+                    st.info(f"Pregunta de Seguridad: {inm_q[0]['preg_sec']}")
+                    st.caption("Si olvidaste tu respuesta secreta, contacta directamente a tu Junta de Condominio.")
+                    r_ing = st.text_input("2. Respuesta Secreta", type="password", key="rst_resp_p").strip().lower()
+                    s_nom = st.text_input("3. Nombre y Telefono", key="rst_nom_p").strip()
+                    if st.button("Verificar y Enviar Solicitud", key="btn_rst_p", use_container_width=True):
+                        if not verificar_clave(r_ing, inm_q[0]["resp_sec"]): st.error("Respuesta incorrecta.")
+                        elif not s_nom: st.error("Ingresa tu nombre y telefono.")
+                        elif any(str(x.get("titulo","")).strip() == f"[RESET_PROP] {s_inm}" for x in supa(f"avisos_nube?rif=eq.{urllib.parse.quote(rif)}")): st.info("Ya tienes una solicitud en proceso.")
+                        else: supa("avisos_nube", "POST", {"rif": rif, "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"), "titulo": f"[RESET_PROP] {s_inm}", "mensaje": f"Verificado - {s_nom}", "urgente": 1}); st.success("Solicitud enviada a tu Junta.")
+                else: st.caption("Aun no has configurado tu pregunta secreta. Contacta a tu Junta.")
         if st.button("INGRESAR", type="primary", use_container_width=True):
             res = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif)}&codigo=eq.{urllib.parse.quote(cod)}")
             if not res: st.error("Inmueble no encontrado.")
@@ -375,6 +380,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
