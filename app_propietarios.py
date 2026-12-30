@@ -114,13 +114,17 @@ def boton_huella_registro(rif, cod):
 
 def boton_huella_login():
     components.html("""
-    <button id="btnLogBio" style="width:100%;padding:12px;background:#16A34A;color:white;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;margin-bottom:6px;">
+    <button id="btnLogBio" style="width:100%;padding:12px;background:#16A34A;color:white;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;">
         👆 ENTRAR CON HUELLA DACTILAR
     </button>
-    <p id="msgLogBio" style="font-family:sans-serif;font-size:12px;color:#475569;margin:2px 0 0 0;line-height:1.3;"></p>
+    <a id="lnkEntrarBio" target="_top" style="display:none;width:100%;box-sizing:border-box;text-align:center;padding:12px;margin-top:8px;background:#1D4ED8;color:white;border-radius:8px;font-weight:700;font-size:15px;text-decoration:none;">
+        ✅ HUELLA VERIFICADA — TOCA AQUÍ PARA ENTRAR
+    </a>
+    <p id="msgLogBio" style="font-family:sans-serif;font-size:12px;color:#475569;margin:4px 0 0 0;"></p>
     <script>
     document.getElementById('btnLogBio').onclick = async () => {
         const msg = document.getElementById('msgLogBio');
+        const lnk = document.getElementById('lnkEntrarBio');
         const rif = window.parent.localStorage.getItem("condo_bio_rif");
         const cod = window.parent.localStorage.getItem("condo_bio_cod");
         const credId = window.parent.localStorage.getItem("condo_bio_id");
@@ -144,14 +148,16 @@ def boton_huella_login():
             const u = new URL(window.parent.location.href);
             u.searchParams.set("bio_rif", rif);
             u.searchParams.set("bio_cod", cod);
-            const doc = window.parent.document; const inp = doc.querySelector("input[aria-label^='Código Inmueble']"); if (inp) { const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set; setter.call(inp, cod); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); inp.blur(); } const pInp = doc.querySelector("input[aria-label^='Clave / PIN']"); if (pInp) { const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set; setter.call(pInp, "__BIO_OK__"); pInp.dispatchEvent(new Event("input", { bubbles: true })); pInp.dispatchEvent(new Event("change", { bubbles: true })); pInp.blur(); } window.parent.localStorage.setItem("condo_bio_ok", "1"); const btn = Array.from(doc.querySelectorAll("button")).find(b => b.innerText.includes("INGRESAR")); if (btn) setTimeout(() => btn.click(), 350);
+            lnk.href = u.toString();
+            lnk.style.display = "block";
+            lnk.click();
         } catch (e) {
             msg.style.color = '#B91C1C';
-            msg.innerText = "Detalle: " + e.message;
+            msg.innerText = "Huella cancelada o no reconocida.";
         }
     };
     </script>
-    """, height=95)
+    """, height=115)
 def activar_biometria_navegador():
     components.html("""
     <script>
@@ -659,6 +665,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
