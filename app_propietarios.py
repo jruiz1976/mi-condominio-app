@@ -74,7 +74,7 @@ def obtener_tasa_bcv_live(respaldo=930.0):
     u2 = "https://open." + "er-api.com" + "/v6/latest/USD"
     for u in [u1, u2]:
         try:
-            r = requests.get(u, timeout=6, verify=False)
+            r = requests.get(u, timeout=6, verify=True)
             if r.status_code == 200:
                 d = r.json()
                 v = float(d.get("promedio") or d.get("rates", {}).get("VES") or 0)
@@ -216,7 +216,8 @@ def supa(ep, method="GET", data=None, prefer=None):
     h = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json"}
     if prefer: h["Prefer"] = prefer
     req = urllib.request.Request(url, data=json.dumps(data).encode("utf-8") if data is not None else None, headers=h, method=method)
-    with urllib.request.urlopen(req, timeout=15) as r:
+    if not str(url).startswith('https://'): raise ValueError('URL insegura')
+    with urllib.request.urlopen(req, timeout=15) as r: # nosec B310
         raw = r.read().decode("utf-8")
         return json.loads(raw) if raw else []
 
@@ -964,6 +965,9 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
+
 
 
 
