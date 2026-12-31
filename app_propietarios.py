@@ -650,7 +650,7 @@ elif st.session_state.rol == "prop":
                     ctx_p = (
                         f"Eres el Asistente Oficial de Mi Condominio Digital para el propietario {d.get('propietario','')} "
                         f"(Inmueble: {d.get('codigo','')}, Condominio RIF: {d.get('rif','')}). "
-                        f"Su deuda actual es $ {d_u:,.2f} (equivalente a Bs. {d_u * tasa:,.2f} a tasa oficial BCV de Bs. {tasa:,.2f}). "
+                        f"Su deuda actual es $ {d_u:,.2f} (equivalente a Bs. {d_u * tasa_bcv:,.2f} a tasa oficial BCV de Bs. {tasa_bcv:,.2f}). "
                         f"Últimos gastos registrados del condominio: {gs_rec}. "
                         "Responde de forma amable, clara, precisa y breve en español. Nunca inventes cifras que no estén en el contexto."
                     )
@@ -915,10 +915,10 @@ elif st.session_state.rol == "admin":
         if st.button("🚀 Ejecutar Agente IA", type="primary", use_container_width=True, key="btn_ia_adm"):
             if q_a.strip():
                 with st.spinner("Procesando contabilidad en tiempo real..."):
-                    ing_ia, egr_ia, caja_ia, cxc_ia, movs_ia, _ = calcular_contabilidad(rif_a, tasa)
+                    ing_ia, egr_ia, caja_ia, cxc_ia, movs_ia, _ = calcular_contabilidad(rif_a, tasa_bcv)
                     ctx_a = (
                         f"Eres el Asistente Ejecutivo y Auditor Contable de la Junta de Condominio '{adm.get('nombre','')}' (RIF: {rif_a}). "
-                        f"Datos financieros reales hoy (Tasa BCV: Bs. {tasa:,.2f}): Total Ingresos = $ {ing_ia:,.2f}, Total Egresos = $ {egr_ia:,.2f}, "
+                        f"Datos financieros reales hoy (Tasa BCV: Bs. {tasa_bcv:,.2f}): Total Ingresos = $ {ing_ia:,.2f}, Total Egresos = $ {egr_ia:,.2f}, "
                         f"Saldo Neto en Caja = $ {caja_ia:,.2f}, Cuentas por Cobrar (Morosidad) = $ {cxc_ia:,.2f}. "
                         f"Últimos movimientos: {movs_ia[:10]}. "
                         "Responde en español con tono profesional, ejecutivo y listo para usar."
@@ -1025,6 +1025,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
