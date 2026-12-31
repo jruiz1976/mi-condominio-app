@@ -647,7 +647,7 @@ elif st.session_state.rol == "prop":
         if cb3.button("📄 ¿Cómo bajo solvencia?", use_container_width=True):
             q_rap = "Explícame brevemente cómo reporto un pago y descargo mi Constancia de Solvencia en PDF aquí mismo."
         q_p = st.text_input("Escribe tu pregunta aquí:", value=q_rap, placeholder="Ej: ¿En qué se gastó el dinero este mes?", key="ia_q_prop")
-        if st.button("✨ Preguntar al Asistente IA", type="primary", use_container_width=True, key="btn_ia_prop"):
+        if st.button("✨ Preguntar al Asistente IA", type="primary", use_container_width=True, key="btn_ia_prop") or bool(q_rap):
             if q_p.strip():
                 with st.spinner("Analizando datos de tu inmueble..."):
                     d_u = float(d.get("deuda_usd") or 0); t_ia = float(st.session_state.get("tasa_bcv_val") or 950.65)
@@ -917,7 +917,7 @@ elif st.session_state.rol == "admin":
         if col_ia2.button("📊 Analizar Morosidad y Flujo de Caja", use_container_width=True):
             sugerencia_ia = "Analiza la situación financiera actual del condominio (ingresos, egresos, caja y cuentas por cobrar) y dame 3 recomendaciones prácticas para mejorar la recaudación."
         q_a = st.text_area("Instrucción o consulta para el Agente IA:", value=sugerencia_ia, placeholder="Ej: Redacta una circular recordando el pago de la cuota especial...", key="ia_q_adm")
-        if st.button("🚀 Ejecutar Agente IA", type="primary", use_container_width=True, key="btn_ia_adm"):
+        if st.button("🚀 Ejecutar Agente IA", type="primary", use_container_width=True, key="btn_ia_adm") or bool(sugerencia_ia):
             if q_a.strip():
                 with st.spinner("Procesando contabilidad en tiempo real..."):
                     t_ia = float(st.session_state.get("tasa_bcv_val") or 950.65); ing_ia, egr_ia, caja_ia, cxc_ia, movs_ia, _ = calcular_contabilidad(rif_a, t_ia)
@@ -1030,6 +1030,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
