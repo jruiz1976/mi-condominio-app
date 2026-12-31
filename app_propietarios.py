@@ -648,7 +648,8 @@ elif st.session_state.rol == "prop":
             q_rap = "Explícame brevemente cómo reporto un pago y descargo mi Constancia de Solvencia en PDF aquí mismo."
         q_p = st.text_input("Escribe tu pregunta aquí:", value=q_rap, placeholder="Ej: ¿En qué se gastó el dinero este mes?", key="ia_q_prop")
         if st.button("✨ Preguntar al Asistente IA", type="primary", use_container_width=True, key="btn_ia_prop") or bool(q_rap):
-            if q_p.strip():
+            q_final_p = q_rap if q_rap else q_p
+            if q_final_p.strip():
                 with st.spinner("Analizando datos de tu inmueble..."):
                     d_u = float(d.get("deuda_usd") or 0); t_ia = float(st.session_state.get("tasa_bcv_val") or 950.65)
                     gs_rec = [f"{x.get('fecha','')}: {x.get('categoria','')} - {x.get('descripcion','')} ({x.get('monto','')})" for x in reversed(supa("gastos_nube")) if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(d.get("rif")).strip().upper()][:6]
@@ -659,7 +660,7 @@ elif st.session_state.rol == "prop":
                         f"Últimos gastos registrados del condominio: {gs_rec}. "
                         "Responde de forma amable, clara, precisa y breve en español. Nunca inventes cifras que no estén en el contexto."
                     )
-                    st.info(consultar_agente_ia(q_p, ctx_p))
+                    st.info(consultar_agente_ia(q_final_p, ctx_p))
 
     with t5:
         boton_huella_registro(d['rif'], d['codigo'], firmar_bio(d['rif'], d['codigo'], d.get('clave','')))
@@ -918,7 +919,8 @@ elif st.session_state.rol == "admin":
             sugerencia_ia = "Analiza la situación financiera actual del condominio (ingresos, egresos, caja y cuentas por cobrar) y dame 3 recomendaciones prácticas para mejorar la recaudación."
         q_a = st.text_area("Instrucción o consulta para el Agente IA:", value=sugerencia_ia, placeholder="Ej: Redacta una circular recordando el pago de la cuota especial...", key="ia_q_adm")
         if st.button("🚀 Ejecutar Agente IA", type="primary", use_container_width=True, key="btn_ia_adm") or bool(sugerencia_ia):
-            if q_a.strip():
+            q_final_a = sugerencia_ia if sugerencia_ia else q_a
+            if q_final_a.strip():
                 with st.spinner("Procesando contabilidad en tiempo real..."):
                     t_ia = float(st.session_state.get("tasa_bcv_val") or 950.65); ing_ia, egr_ia, caja_ia, cxc_ia, movs_ia, _ = calcular_contabilidad(rif_a, t_ia)
                     ctx_a = (
@@ -928,7 +930,7 @@ elif st.session_state.rol == "admin":
                         f"Últimos movimientos: {movs_ia[:10]}. "
                         "Responde en español con tono profesional, ejecutivo y listo para usar."
                     )
-                    st.success(consultar_agente_ia(q_a, ctx_a))
+                    st.success(consultar_agente_ia(q_final_a, ctx_a))
 
     with a7:
         t_bal = obtener_t_ia_live(950.65)
@@ -1030,6 +1032,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
