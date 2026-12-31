@@ -41,7 +41,7 @@ def verificar_clave(ingresada, guardada):
 
 st.set_page_config(page_title="Mi Condominio Digital", page_icon="🏙️", layout="centered")
 SUPABASE_URL = "https://" + "atlyxdywhmrvlaihjyfj" + ".supabase.co"
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bHl4ZHl3aG1ydmxhaWhqeWZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTYxNzMsImV4cCI6MjExMTU3MjE3M30.680mx_Ki-3SkQfIr389V8PGO7-N1wHI7UivzV_leS2k"
+SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
 CLAVE_PROVEEDOR = "CONDOMINIO_VE_2026_JRUIZ"
 
 import requests, urllib3
@@ -942,6 +942,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
