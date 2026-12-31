@@ -645,7 +645,7 @@ elif st.session_state.rol == "prop":
         if st.button("✨ Preguntar al Asistente IA", type="primary", use_container_width=True, key="btn_ia_prop"):
             if q_p.strip():
                 with st.spinner("Analizando datos de tu inmueble..."):
-                    d_u = float(d.get("deuda_usd") or 0); t_ia = obtener_t_ia()
+                    d_u = float(d.get("deuda_usd") or 0); t_ia = obtener_tasa_bcv()
                     gs_rec = [f"{x.get('fecha','')}: {x.get('categoria','')} - {x.get('descripcion','')} ({x.get('monto','')})" for x in reversed(supa("gastos_nube")) if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(d.get("rif")).strip().upper()][:6]
                     ctx_p = (
                         f"Eres el Asistente Oficial de Mi Condominio Digital para el propietario {d.get('propietario','')} "
@@ -1025,6 +1025,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
