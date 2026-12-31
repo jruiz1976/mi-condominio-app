@@ -17,8 +17,13 @@ def validar_fortaleza(clave):
     if not re.search(r"[^A-Za-z0-9]", s):
         return False, "Debe incluir al menos un carácter especial (Ej: @ # $ % & * !)."
     return True, "OK"
-import hashlib, hmac, os
+import hashlib
+import hmac
 
+def firmar_bio(rif_v, cod_v, hash_clave_v):
+    secreto = st.secrets.get("SUPABASE_KEY", "mcd_salt_2026")
+    msg = f"{str(rif_v).strip().upper()}|{str(cod_v).strip().upper()}|{str(hash_clave_v).strip()}".encode("utf-8")
+    return hmac.new(str(secreto).encode("utf-8"), msg, hashlib.sha256).hexdigest()[:32]
 SALT_SAAS = "COND_VE_2026_BANK_SALT_"
 
 def cifrar_clave(txt):
@@ -78,7 +83,7 @@ def generar_timbre_wav():
 
 import streamlit.components.v1 as components
 
-def boton_huella_registro(rif, cod):
+def boton_huella_registro(rif, cod, sig=''):
     components.html(f"""
     <button id="btnRegBio" style="width:100%;padding:12px;background:#0F172A;color:white;border:none;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;">
         👆 Vincular Huella Dactilar de este Teléfono
@@ -149,7 +154,7 @@ def boton_huella_login():
             msg.innerText = "Verificando acceso...";
             const u = new URL(window.parent.location.href);
             u.searchParams.set("bio_rif", rif);
-            u.searchParams.set("bio_cod", cod);
+            u.searchParams.set("bio_cod", cod); u.searchParams.set("bio_sig", sig);
             window.parent.history.pushState({}, "", u.toString());
             window.parent.dispatchEvent(new PopStateEvent("popstate"));
         } catch (e) {
@@ -386,9 +391,10 @@ st.caption("Saldos, pagos, administración y solvencias en un clic")
 if st.session_state.rol is None and st.query_params.get("bio_rif") and st.query_params.get("bio_cod"):
     b_rif = st.query_params.get("bio_rif")
     b_cod = st.query_params.get("bio_cod")
+    b_sig = str(st.query_params.get("bio_sig") or "")
     st.query_params.clear()
     res_b = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(b_rif)}&codigo=eq.{urllib.parse.quote(b_cod)}")
-    if res_b:
+    if res_b and b_sig and hmac.compare_digest(b_sig, firmar_bio(b_rif, b_cod, res_b[0].get("clave", ""))):
         lic_b = supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(b_rif)}")
         res_b[0]["firma_junta"] = lic_b[0].get("firma_junta") if lic_b else ""
         st.session_state.inm = res_b[0]
@@ -591,7 +597,7 @@ elif st.session_state.rol == "prop":
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t5:
-        boton_huella_registro(d['rif'], d['codigo'])
+        boton_huella_registro(d['rif'], d['codigo'], firmar_bio(d['rif'], d['codigo'], d.get('clave','')))
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
         with st.form("f_pn", clear_on_submit=True):
             pa = st.text_input("Clave / PIN Actual", type="password").strip()
@@ -936,6 +942,9 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
+
 
 
 
