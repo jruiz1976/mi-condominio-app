@@ -45,18 +45,15 @@ def consultar_agente_ia(prompt_usuario, contexto_sistema):
     api_k = str(st.secrets.get("GEMINI_API_KEY") or "").strip()
     if not api_k:
         return "⚠️ Falta configurar GEMINI_API_KEY en los Secrets de Streamlit Cloud."
-    url = "https://" + "generativelanguage." + "googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + api_k
-    payload = {
-        "contents": [{
-            "parts": [{"text": f"{contexto_sistema}\n\nConsulta del usuario:\n{prompt_usuario}"}]
-        }]
-    }
+    payload = {"contents": [{"parts": [{"text": f"{contexto_sistema}\n\nConsulta del usuario:\n{prompt_usuario}"}]}]}
     try:
-        r = requests.post(url, json=payload, timeout=20, verify=True)
-        if r.status_code == 200:
-            data = r.json()
-            return data["candidates"][0]["content"]["parts"][0]["text"]
-        return f"⚠️ El asistente no pudo responder en este momento (HTTP {r.status_code}). Verifica tu GEMINI_API_KEY."
+        r = None
+        for mod in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+            u_m = "https://" + "generativelanguage." + "https://googleapis.com" + mod + ":generateContent?key=" + api_k
+            r = requests.post(u_m, json=payload, timeout=20, verify=True)
+            if r.status_code == 200:
+                return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        return f"⚠️ El asistente no pudo responder (HTTP {r.status_code}): {r.text[:180]}"
     except Exception as e:
         return f"⚠️ Error de conexión con el Asistente IA: {e}"
 
@@ -1025,6 +1022,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
