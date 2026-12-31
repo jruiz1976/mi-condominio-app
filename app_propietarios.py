@@ -20,6 +20,27 @@ def validar_fortaleza(clave):
 import hashlib
 import hmac
 
+import time
+
+def verificar_bloqueo_login():
+    t_fin = float(st.session_state.get("bloqueo_hasta", 0))
+    ahora = time.time()
+    if ahora < t_fin:
+        rest = int(t_fin - ahora) + 1
+        st.error(f"🔒 Demasiados intentos fallidos. Espera {rest} segundos para volver a intentar.")
+        st.stop()
+
+def registrar_fallo_login():
+    intentos = int(st.session_state.get("intentos_fallidos", 0)) + 1
+    st.session_state["intentos_fallidos"] = intentos
+    if intentos >= 5:
+        st.session_state["bloqueo_hasta"] = time.time() + 60
+        st.session_state["intentos_fallidos"] = 0
+
+def limpiar_fallos_login():
+    st.session_state["intentos_fallidos"] = 0
+    st.session_state["bloqueo_hasta"] = 0
+
 def firmar_bio(rif_v, cod_v, hash_clave_v):
     secreto = st.secrets.get("SUPABASE_KEY", "mcd_salt_2026")
     msg = f"{str(rif_v).strip().upper()}|{str(cod_v).strip().upper()}|{str(hash_clave_v).strip()}".encode("utf-8")
@@ -402,6 +423,7 @@ if st.session_state.rol is None and st.query_params.get("bio_rif") and st.query_
         st.rerun()
 
 if st.session_state.rol is None:
+    verificar_bloqueo_login()
     activar_biometria_navegador()
     rol = st.radio("Perfil de acceso:", ["🏠 Propietario", "🏢 Junta / Administración", "🛡️ Proveedor SaaS"], horizontal=True)
     condos = [c for c in supa("licencias_condominios?estado=eq.ACTIVO&order=nombre.asc") if c.get("rif")]
@@ -942,6 +964,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
