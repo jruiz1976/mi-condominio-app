@@ -45,7 +45,7 @@ def consultar_agente_ia(prompt_usuario, contexto_sistema):
     api_k = str(st.secrets.get("GEMINI_API_KEY") or "").strip()
     if not api_k:
         return "⚠️ Falta configurar GEMINI_API_KEY en los Secrets de Streamlit Cloud."
-    url = "https://" + "https://googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + api_k
+    url = "https://googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + api_k
     payload = {
         "contents": [{
             "parts": [{"text": f"{contexto_sistema}\n\nConsulta del usuario:\n{prompt_usuario}"}]
@@ -1025,6 +1025,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
