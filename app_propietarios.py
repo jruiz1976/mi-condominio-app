@@ -586,7 +586,7 @@ elif st.session_state.rol == "prop":
                 supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"ultimo_aviso_leido": int(ult.get("id"))})
                 st.session_state.inm["ultimo_aviso_leido"] = int(ult.get("id"))
                 st.rerun()
-    monitor_tiempo_real_prop(rif_q, cod_q, float(d.get("deuda_usd") or 0)); lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t1, t2, t3, t4, t5, t6 = st.tabs(["💰 Saldo", "🧾 Pagos", "📊 Gastos", lbl_av, "🔐 PIN", "🤖 Asistente IA"])
+    monitor_tiempo_real_prop(rif_q, cod_q, float(d.get("deuda_usd") or 0)); lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t6, t1, t2, t3, t4, t5 = st.tabs(["🤖 Asistente IA", "💰 Saldo", "🧾 Pagos", "📊 Gastos", lbl_av, "🔐 PIN"])
     with t1:
         t_live = obtener_t_ia_live(d.get("t_ia", 930.0)); d_usd_v = float(d.get("deuda_usd", 0)); d_bs_v = round(d_usd_v * t_live, 2); st.metric("Deuda Actual ($)", f"$ {d_usd_v:,.2f}", f"Bs. {d_bs_v:,.2f} (Tasa BCV: Bs. {t_live:,.2f})")
         if float(d.get("deuda_usd", 0)) <= 0.01:
@@ -690,7 +690,7 @@ elif st.session_state.rol == "admin":
         st.session_state.rol = None
         st.rerun()
     st.subheader(f"🏢 Junta: {adm.get('nombre')} ({rif_a})")
-    a1, a2, a3, a4, a5, a6, a7, a8 = st.tabs(["✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave", "⚙️ Datos", "📊 Balance", "🤖 Asistente IA"])
+    a8, a1, a2, a3, a4, a5, a6, a7 = st.tabs(["🤖 Asistente IA", "✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave", "⚙️ Datos", "📊 Balance"])
     with a1:
         todos_pg = supa("pagos_reportados_nube")
         pends = [x for x in todos_pg if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(rif_a).strip().upper() and str(x.get("estado") or x.get("estatus") or "PENDIENTE").strip().upper() not in ("APROBADO", "RECHAZADO")]
@@ -1030,6 +1030,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
