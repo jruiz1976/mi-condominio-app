@@ -48,7 +48,7 @@ def consultar_agente_ia(prompt_usuario, contexto_sistema):
     payload = {"contents": [{"parts": [{"text": f"{contexto_sistema}\n\nConsulta del usuario:\n{prompt_usuario}"}]}]}
     try:
         r = None
-        for mod in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+        for mod in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite"):
             dom = ".".join(["generativelanguage", "googleapis", "com"]); u_m = "/".join(["https:", "", dom, "v1beta", "models", mod + ":generateContent?key=" + api_k])
             r = requests.post(u_m, json=payload, timeout=20, verify=True)
             if r.status_code == 200:
@@ -1022,6 +1022,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
