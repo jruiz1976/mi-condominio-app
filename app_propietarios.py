@@ -41,6 +41,25 @@ def limpiar_fallos_login():
     st.session_state["intentos_fallidos"] = 0
     st.session_state["bloqueo_hasta"] = 0
 
+def consultar_agente_ia(prompt_usuario, contexto_sistema):
+    api_k = str(st.secrets.get("GEMINI_API_KEY") or "").strip()
+    if not api_k:
+        return "⚠️ Falta configurar GEMINI_API_KEY en los Secrets de Streamlit Cloud."
+    url = f"https://googleapis.com{api_k}"
+    payload = {
+        "contents": [{
+            "parts": [{"text": f"{contexto_sistema}\n\nConsulta del usuario:\n{prompt_usuario}"}]
+        }]
+    }
+    try:
+        r = requests.post(url, json=payload, timeout=20, verify=True)
+        if r.status_code == 200:
+            data = r.json()
+            return data["candidates"][0]["content"]["parts"][0]["text"]
+        return f"⚠️ El asistente no pudo responder en este momento (HTTP {r.status_code}). Verifica tu GEMINI_API_KEY."
+    except Exception as e:
+        return f"⚠️ Error de conexión con el Asistente IA: {e}"
+
 def firmar_bio(rif_v, cod_v, hash_clave_v):
     secreto = st.secrets.get("SUPABASE_KEY", "mcd_salt_2026")
     msg = f"{str(rif_v).strip().upper()}|{str(cod_v).strip().upper()}|{str(hash_clave_v).strip()}".encode("utf-8")
@@ -619,6 +638,24 @@ elif st.session_state.rol == "prop":
         canal_p = 'mcd_' + hashlib.sha256(str(d.get('rif')).encode()).hexdigest()[:12]; st.info(f'🔔 **Recibe avisos en tu teléfono con la app cerrada (sin grupos):** Suscríbete gratis en la app **ntfy** al canal privado {canal_p} -> [Abrir canal de notificaciones](https://ntfy.sh/{canal_p})')
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
+    with t6:
+        st.subheader("🤖 Asistente Virtual del Condominio (24/7)")
+        st.caption("Consulta tu estado de cuenta, tasa BCV del día o gastos del edificio al instante.")
+        q_p = st.text_input("Escribe tu pregunta aquí:", placeholder="Ej: ¿Cuánto debo exactamente hoy en bolívares y cuál fue el último gasto?", key="ia_q_prop")
+        if st.button("✨ Preguntar al Asistente IA", type="primary", use_container_width=True, key="btn_ia_prop"):
+            if q_p.strip():
+                with st.spinner("Analizando datos de tu inmueble..."):
+                    d_u = float(d.get("deuda_usd") or 0)
+                    gs_rec = [f"{x.get('fecha','')}: {x.get('categoria','')} - {x.get('descripcion','')} ({x.get('monto','')})" for x in reversed(supa("gastos_nube")) if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(d.get("rif")).strip().upper()][:6]
+                    ctx_p = (
+                        f"Eres el Asistente Oficial de Mi Condominio Digital para el propietario {d.get('propietario','')} "
+                        f"(Inmueble: {d.get('codigo','')}, Condominio RIF: {d.get('rif','')}). "
+                        f"Su deuda actual es $ {d_u:,.2f} (equivalente a Bs. {d_u * tasa:,.2f} a tasa oficial BCV de Bs. {tasa:,.2f}). "
+                        f"Últimos gastos registrados del condominio: {gs_rec}. "
+                        "Responde de forma amable, clara, precisa y breve en español. Nunca inventes cifras que no estén en el contexto."
+                    )
+                    st.info(consultar_agente_ia(q_p, ctx_p))
+
     with t5:
         boton_huella_registro(d['rif'], d['codigo'], firmar_bio(d['rif'], d['codigo'], d.get('clave','')))
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
@@ -865,6 +902,29 @@ elif st.session_state.rol == "admin":
                     n_bs = round(float(item.get("deuda_usd", 0)) * tasa_n, 2)
                     supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
                 st.success("✅ Datos institucionales y saldos en Bs. actualizados en todo el condominio.")
+    with a8:
+        st.subheader("🤖 Copiloto Administrativo y Auditor IA")
+        st.caption("Redacta comunicados oficiales, analiza la morosidad o resume las finanzas con datos reales.")
+        col_ia1, col_ia2 = st.columns(2)
+        sugerencia_ia = ""
+        if col_ia1.button("📝 Redactar Comunicado de Cierre de Mes", use_container_width=True):
+            sugerencia_ia = "Redacta un comunicado oficial formal y cordial para publicar en la cartelera del condominio resumiendo los ingresos, egresos y saldo en caja de este período, e invitando a los propietarios con saldo pendiente a ponerse al día."
+        if col_ia2.button("📊 Analizar Morosidad y Flujo de Caja", use_container_width=True):
+            sugerencia_ia = "Analiza la situación financiera actual del condominio (ingresos, egresos, caja y cuentas por cobrar) y dame 3 recomendaciones prácticas para mejorar la recaudación."
+        q_a = st.text_area("Instrucción o consulta para el Agente IA:", value=sugerencia_ia, placeholder="Ej: Redacta una circular recordando el pago de la cuota especial...", key="ia_q_adm")
+        if st.button("🚀 Ejecutar Agente IA", type="primary", use_container_width=True, key="btn_ia_adm"):
+            if q_a.strip():
+                with st.spinner("Procesando contabilidad en tiempo real..."):
+                    ing_ia, egr_ia, caja_ia, cxc_ia, movs_ia, _ = calcular_contabilidad(rif_a, tasa)
+                    ctx_a = (
+                        f"Eres el Asistente Ejecutivo y Auditor Contable de la Junta de Condominio '{adm.get('nombre','')}' (RIF: {rif_a}). "
+                        f"Datos financieros reales hoy (Tasa BCV: Bs. {tasa:,.2f}): Total Ingresos = $ {ing_ia:,.2f}, Total Egresos = $ {egr_ia:,.2f}, "
+                        f"Saldo Neto en Caja = $ {caja_ia:,.2f}, Cuentas por Cobrar (Morosidad) = $ {cxc_ia:,.2f}. "
+                        f"Últimos movimientos: {movs_ia[:10]}. "
+                        "Responde en español con tono profesional, ejecutivo y listo para usar."
+                    )
+                    st.success(consultar_agente_ia(q_a, ctx_a))
+
     with a7:
         t_bal = obtener_tasa_bcv_live(950.65)
         st.caption(f"Contabilidad en Tiempo Real — Ingresos, Egresos, Caja y Gráficos Mensuales (Tasa BCV: Bs. {t_bal:,.2f})")
@@ -965,6 +1025,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
