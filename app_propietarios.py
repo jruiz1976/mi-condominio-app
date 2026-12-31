@@ -145,7 +145,7 @@ def boton_huella_registro(rif, cod, sig=''):
                 }}
             }});
             const credId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-            window.parent.localStorage.setItem("condo_bio_rif", "{rif}");
+            window.parent.localStorage.setItem("condo_bio_rif", "{rif}"); window.parent.localStorage.setItem("condo_bio_sig", "{sig}");
             window.parent.localStorage.setItem("condo_bio_cod", "{cod}");
             window.parent.localStorage.setItem("condo_bio_id", credId);
             msg.style.color = '#15803D';
@@ -169,7 +169,7 @@ def boton_huella_login():
         const msg = document.getElementById('msgLogBio');
         const rif = window.parent.localStorage.getItem("condo_bio_rif");
         const cod = window.parent.localStorage.getItem("condo_bio_cod");
-        const credId = window.parent.localStorage.getItem("condo_bio_id");
+        const credId = window.parent.localStorage.getItem("condo_bio_id"); const sig = window.parent.localStorage.getItem("condo_bio_sig") || "";
         if (!rif || !cod || !credId) {
             msg.style.color = '#B91C1C';
             msg.innerText = "Primero entra con tu clave y vincula tu huella en la pestaña PIN.";
@@ -191,7 +191,7 @@ def boton_huella_login():
             msg.innerText = "Verificando acceso...";
             const u = new URL(window.parent.location.href);
             u.searchParams.set("bio_rif", rif);
-            u.searchParams.set("bio_cod", cod); u.searchParams.set("bio_sig", sig);
+            u.searchParams.set("bio_cod", cod); u.searchParams.set("bio_sig", sig); u.searchParams.set("bio_sig", sig);
             window.parent.history.pushState({}, "", u.toString());
             window.parent.dispatchEvent(new PopStateEvent("popstate"));
         } catch (e) {
@@ -1032,6 +1032,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
