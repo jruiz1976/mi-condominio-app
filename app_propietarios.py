@@ -636,7 +636,7 @@ elif st.session_state.rol == "prop":
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t6:
-        st.subheader("🤖 Asistente Virtual del Condominio (24/7)")
+        st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><div style="font-size:68px;line-height:1.1;margin-bottom:4px;">&#129302;</div><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Asistente Virtual del Condominio</div></div>', unsafe_allow_html=True)
         st.caption("Pregúntame sobre tu saldo en Bs. o $, los gastos del condominio, avisos recientes o cómo descargar tu solvencia.")
         cb1, cb2, cb3 = st.columns(3)
         q_rap = ""
@@ -909,7 +909,7 @@ elif st.session_state.rol == "admin":
                     supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
                 st.success("✅ Datos institucionales y saldos en Bs. actualizados en todo el condominio.")
     with a8:
-        st.subheader("🤖 Copiloto Administrativo y Auditor IA")
+        st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><div style="font-size:68px;line-height:1.1;margin-bottom:4px;">&#129302;</div><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Copiloto Administrativo y Auditor IA</div></div>', unsafe_allow_html=True)
         st.caption("Redacta comunicados oficiales, analiza la morosidad o resume las finanzas con datos reales.")
         col_ia1, col_ia2 = st.columns(2)
         sugerencia_ia = ""
@@ -1032,6 +1032,8 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
+
 
 
 
