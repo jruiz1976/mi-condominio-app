@@ -637,8 +637,16 @@ elif st.session_state.rol == "prop":
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t6:
         st.subheader("🤖 Asistente Virtual del Condominio (24/7)")
-        st.caption("Consulta tu estado de cuenta, tasa BCV del día o gastos del edificio al instante.")
-        q_p = st.text_input("Escribe tu pregunta aquí:", placeholder="Ej: ¿Cuánto debo exactamente hoy en bolívares y cuál fue el último gasto?", key="ia_q_prop")
+        st.caption("Pregúntame sobre tu saldo en Bs. o $, los gastos del condominio, avisos recientes o cómo descargar tu solvencia.")
+        cb1, cb2, cb3 = st.columns(3)
+        q_rap = ""
+        if cb1.button("💰 Mi saldo y tasa BCV", use_container_width=True):
+            q_rap = "Dame un resumen ejecutivo de mi saldo actual en dólares y bolívares a tasa BCV hoy, y dime si estoy solvente."
+        if cb2.button("💸 ¿En qué se gastó?", use_container_width=True):
+            q_rap = "Explícame de forma clara cuáles han sido los últimos gastos del condominio."
+        if cb3.button("📄 ¿Cómo bajo solvencia?", use_container_width=True):
+            q_rap = "Explícame brevemente cómo reporto un pago y descargo mi Constancia de Solvencia en PDF aquí mismo."
+        q_p = st.text_input("Escribe tu pregunta aquí:", value=q_rap, placeholder="Ej: ¿En qué se gastó el dinero este mes?", key="ia_q_prop")
         if st.button("✨ Preguntar al Asistente IA", type="primary", use_container_width=True, key="btn_ia_prop"):
             if q_p.strip():
                 with st.spinner("Analizando datos de tu inmueble..."):
@@ -1022,6 +1030,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
