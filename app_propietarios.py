@@ -88,7 +88,7 @@ import requests, urllib3
 urllib3.disable_warnings()
 
 @st.cache_data(ttl=60, show_spinner=False)
-def obtener_tasa_bcv_live(respaldo=930.0):
+def obtener_t_ia_live(respaldo=930.0):
     u1 = "https://ve." + "dolarapi.com" + "/v1/dolares/oficial"
     u2 = "https://open." + "er-api.com" + "/v6/latest/USD"
     for u in [u1, u2]:
@@ -591,7 +591,7 @@ elif st.session_state.rol == "prop":
                 st.rerun()
     monitor_tiempo_real_prop(rif_q, cod_q, float(d.get("deuda_usd") or 0)); lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t1, t2, t3, t4, t5, t6 = st.tabs(["💰 Saldo", "🧾 Pagos", "📊 Gastos", lbl_av, "🔐 PIN", "🤖 Asistente IA"])
     with t1:
-        t_live = obtener_tasa_bcv_live(d.get("tasa_bcv", 930.0)); d_usd_v = float(d.get("deuda_usd", 0)); d_bs_v = round(d_usd_v * t_live, 2); st.metric("Deuda Actual ($)", f"$ {d_usd_v:,.2f}", f"Bs. {d_bs_v:,.2f} (Tasa BCV: Bs. {t_live:,.2f})")
+        t_live = obtener_t_ia_live(d.get("t_ia", 930.0)); d_usd_v = float(d.get("deuda_usd", 0)); d_bs_v = round(d_usd_v * t_live, 2); st.metric("Deuda Actual ($)", f"$ {d_usd_v:,.2f}", f"Bs. {d_bs_v:,.2f} (Tasa BCV: Bs. {t_live:,.2f})")
         if float(d.get("deuda_usd", 0)) <= 0.01:
             st.success("✅ INMUEBLE SOLVENTE")
             st.download_button("📄 Descargar Constancia de Solvencia (PDF)", data=pdf_solvencia(d), file_name=f"Solvencia_{d['codigo']}.pdf", mime="application/pdf", type="primary", use_container_width=True)
@@ -617,7 +617,7 @@ elif st.session_state.rol == "prop":
             st.download_button("📥 Descargar Recibo PDF", data=pdf_recibo(d.get("condominio"), d.get("rif"), d.get("codigo"), d.get("propietario"), pg.get("recibo"), pg.get("fecha"), pg.get("referencia"), pg.get("monto")), file_name=f"Recibo_{pg.get('recibo')}.pdf", mime="application/pdf", key=f"dl_{idx_p}_{pg.get('recibo')}")
 
     with t3:
-        t_bp = obtener_tasa_bcv_live(950.65)
+        t_bp = obtener_t_ia_live(950.65)
         ing_p, egr_p, caja_p, cxc_p, movs_p, mes_p = calcular_contabilidad(d.get("rif"), t_bp)
         p1, p2, p3 = st.columns(3)
         p1.metric("💰 Ingresos Condominio", f"$ {ing_p:,.2f}")
@@ -645,12 +645,12 @@ elif st.session_state.rol == "prop":
         if st.button("✨ Preguntar al Asistente IA", type="primary", use_container_width=True, key="btn_ia_prop"):
             if q_p.strip():
                 with st.spinner("Analizando datos de tu inmueble..."):
-                    d_u = float(d.get("deuda_usd") or 0)
+                    d_u = float(d.get("deuda_usd") or 0); t_ia = obtener_t_ia()
                     gs_rec = [f"{x.get('fecha','')}: {x.get('categoria','')} - {x.get('descripcion','')} ({x.get('monto','')})" for x in reversed(supa("gastos_nube")) if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(d.get("rif")).strip().upper()][:6]
                     ctx_p = (
                         f"Eres el Asistente Oficial de Mi Condominio Digital para el propietario {d.get('propietario','')} "
                         f"(Inmueble: {d.get('codigo','')}, Condominio RIF: {d.get('rif','')}). "
-                        f"Su deuda actual es $ {d_u:,.2f} (equivalente a Bs. {d_u * tasa_bcv:,.2f} a tasa oficial BCV de Bs. {tasa_bcv:,.2f}). "
+                        f"Su deuda actual es $ {d_u:,.2f} (equivalente a Bs. {d_u * t_ia:,.2f} a tasa oficial BCV de Bs. {t_ia:,.2f}). "
                         f"Últimos gastos registrados del condominio: {gs_rec}. "
                         "Responde de forma amable, clara, precisa y breve en español. Nunca inventes cifras que no estén en el contexto."
                     )
@@ -701,12 +701,12 @@ elif st.session_state.rol == "admin":
             col_est = "estatus" if "estatus" in pg else "estado"
             filtro_pg = f"id=eq.{pg['id']}" if "id" in pg else f"referencia=eq.{urllib.parse.quote(ref_pg)}"
             if b1.button("✅ Aprobar y Abonar", key=f"ok_{idx}_{ref_pg}", type="primary", use_container_width=True):
-                t_bcv_ap = obtener_tasa_bcv_live(950.65)
+                t_bcv_ap = obtener_t_ia_live(950.65)
                 abono_usd = mto_pg if ("$" in cta_pg or "USD" in cta_pg.upper() or "DIVISA" in cta_pg.upper() or "ZELLE" in cta_pg.upper()) else round(mto_pg / t_bcv_ap, 2)
                 inm_ap = supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}")
                 if inm_ap:
                     nueva_deuda = max(0.0, round(float(inm_ap[0].get("deuda_usd") or 0) - abono_usd, 2))
-                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}", "PATCH", {"deuda_usd": nueva_deuda, "deuda_bs": round(nueva_deuda * t_bcv_ap, 2), "tasa_bcv": t_bcv_ap})
+                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}", "PATCH", {"deuda_usd": nueva_deuda, "deuda_bs": round(nueva_deuda * t_bcv_ap, 2), "t_ia": t_bcv_ap})
                 rec_nro = f"WEB-{idx+1}-{ref_pg[-4:]}"
                 mto_txt = f"$ {abono_usd:,.2f}" if abono_usd == mto_pg else f"Bs. {mto_pg:,.2f} ($ {abono_usd:,.2f})"
                 try: supa("pagos_nube", "POST", [{"rif": rif_a, "codigo": cod_pg, "recibo": rec_nro, "fecha": fch_pg, "referencia": ref_pg, "monto": abono_usd}])
@@ -734,7 +734,7 @@ elif st.session_state.rol == "admin":
         if st.session_state.get("msg_inm_ok"): st.success(st.session_state.pop("msg_inm_ok"))
         modo_sel = st.selectbox("Acción sobre Inmueble", list(opc_edit.keys()), key=f"sel_inm_{st.session_state.get('fv', 0)}")
         it_ed = opc_edit[modo_sel]
-        t_hoy = obtener_tasa_bcv_live(930.0)
+        t_hoy = obtener_t_ia_live(930.0)
 
         with st.form(f"f_inm_{st.session_state.get('form_inm_v', 0)}", clear_on_submit=True):
             ci = st.text_input("Código Inmueble (Ej: 24-B)", value=str(it_ed.get("codigo", "")) if it_ed else "", disabled=bool(it_ed)).strip().upper()
@@ -755,7 +755,7 @@ elif st.session_state.rol == "admin":
                         "telefono": tl,
                         "deuda_usd": du,
                         "deuda_bs": round(du * tb, 2),
-                        "tasa_bcv": tb
+                        "t_ia": tb
                     }
                     if not it_ed:
                         payload["pin"] = "Temp2026*"
@@ -786,7 +786,7 @@ elif st.session_state.rol == "admin":
                     supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(sel_m)}", "PATCH", {"pin": "Temp2026*", "preg_sec": None, "resp_sec": None})
                     st.success(f"✅ Clave temporal `Temp2026*` asignada a **{sel_m}**. Al entrar deberá crear clave y pregunta secreta nuevas.")
     with a3:
-        t_gasto = obtener_tasa_bcv_live(950.65)
+        t_gasto = obtener_t_ia_live(950.65)
         st.caption(f"Registra egresos del condominio con respaldo en PDF y prorrateo opcional (Tasa BCV: Bs. {t_gasto:,.2f}):")
         if st.session_state.get("msg_gasto_ok"):
             st.success(st.session_state.pop("msg_gasto_ok"))
@@ -821,7 +821,7 @@ elif st.session_state.rol == "admin":
                             cuota_u = round(usd_g / len(inms_p), 2)
                             for it in inms_p:
                                 nd = round(float(it.get("deuda_usd") or 0) + cuota_u, 2)
-                                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(it['codigo'])}", "PATCH", {"deuda_usd": nd, "deuda_bs": round(nd * t_gasto, 2), "tasa_bcv": t_gasto})
+                                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(it['codigo'])}", "PATCH", {"deuda_usd": nd, "deuda_bs": round(nd * t_gasto, 2), "t_ia": t_gasto})
                     st.session_state["ult_gasto_pdf"] = (adm.get("nombre"), rif_a, fch_g, ct, ds, rf_g, mto_fmt, prorratear, bn_g)
                     st.session_state["msg_gasto_ok"] = f"Gasto registrado exitosamente ({mto_fmt})."
                     st.session_state["fg_v"] = fg_v + 1
@@ -885,7 +885,7 @@ elif st.session_state.rol == "admin":
         inms_cfg = supa(f"inmuebles_nube?rif=eq.{rif_q}&limit=1")
         bco_act = inms_cfg[0].get("banco_pm") if inms_cfg else "Banco de Venezuela (0102)"
         tel_act = inms_cfg[0].get("tel_pm") if inms_cfg else "0414-0000000"
-        tasa_db = float(inms_cfg[0].get("tasa_bcv") or 930.0) if inms_cfg else 930.0; tasa_act = obtener_tasa_bcv_live(tasa_db); st.info(f"📡 Tasa BCV Oficial sincronizada automáticamente: **Bs. {tasa_act:,.2f}**")
+        tasa_db = float(inms_cfg[0].get("t_ia") or 930.0) if inms_cfg else 930.0; tasa_act = obtener_t_ia_live(tasa_db); st.info(f"📡 Tasa BCV Oficial sincronizada automáticamente: **Bs. {tasa_act:,.2f}**")
         with st.form("f_datos_junta"):
             nom_n = st.text_input("Nombre Oficial del Condominio", value=str(adm.get("nombre", ""))).strip()
             frm_n = st.text_input("Firma al pie de Solvencias / Recibos (Ej: Lic. Juan Perez - Presidente)", value=str(adm.get("firma_junta") or "LA JUNTA DE CONDOMINIO / ADMINISTRACION")).strip()
@@ -897,7 +897,7 @@ elif st.session_state.rol == "admin":
                     supa(f"licencias_condominios?rif=eq.{rif_q}", "PATCH", {"nombre": nom_n, "firma_junta": frm_n})
                     st.session_state.adm["nombre"] = nom_n
                     st.session_state.adm["firma_junta"] = frm_n
-                supa(f"inmuebles_nube?rif=eq.{rif_q}", "PATCH", {"condominio": nom_n, "banco_pm": bco_n, "tel_pm": tel_n, "tasa_bcv": tasa_n})
+                supa(f"inmuebles_nube?rif=eq.{rif_q}", "PATCH", {"condominio": nom_n, "banco_pm": bco_n, "tel_pm": tel_n, "t_ia": tasa_n})
                 for item in supa(f"inmuebles_nube?rif=eq.{rif_q}"):
                     n_bs = round(float(item.get("deuda_usd", 0)) * tasa_n, 2)
                     supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
@@ -915,10 +915,10 @@ elif st.session_state.rol == "admin":
         if st.button("🚀 Ejecutar Agente IA", type="primary", use_container_width=True, key="btn_ia_adm"):
             if q_a.strip():
                 with st.spinner("Procesando contabilidad en tiempo real..."):
-                    ing_ia, egr_ia, caja_ia, cxc_ia, movs_ia, _ = calcular_contabilidad(rif_a, tasa_bcv)
+                    t_ia = obtener_tasa_bcv(); ing_ia, egr_ia, caja_ia, cxc_ia, movs_ia, _ = calcular_contabilidad(rif_a, t_ia)
                     ctx_a = (
                         f"Eres el Asistente Ejecutivo y Auditor Contable de la Junta de Condominio '{adm.get('nombre','')}' (RIF: {rif_a}). "
-                        f"Datos financieros reales hoy (Tasa BCV: Bs. {tasa_bcv:,.2f}): Total Ingresos = $ {ing_ia:,.2f}, Total Egresos = $ {egr_ia:,.2f}, "
+                        f"Datos financieros reales hoy (Tasa BCV: Bs. {t_ia:,.2f}): Total Ingresos = $ {ing_ia:,.2f}, Total Egresos = $ {egr_ia:,.2f}, "
                         f"Saldo Neto en Caja = $ {caja_ia:,.2f}, Cuentas por Cobrar (Morosidad) = $ {cxc_ia:,.2f}. "
                         f"Últimos movimientos: {movs_ia[:10]}. "
                         "Responde en español con tono profesional, ejecutivo y listo para usar."
@@ -926,7 +926,7 @@ elif st.session_state.rol == "admin":
                     st.success(consultar_agente_ia(q_a, ctx_a))
 
     with a7:
-        t_bal = obtener_tasa_bcv_live(950.65)
+        t_bal = obtener_t_ia_live(950.65)
         st.caption(f"Contabilidad en Tiempo Real — Ingresos, Egresos, Caja y Gráficos Mensuales (Tasa BCV: Bs. {t_bal:,.2f})")
         ing_usd, egr_usd, caja_usd, cxc_usd, movs_cont, por_mes = calcular_contabilidad(rif_a, t_bal)
 
@@ -1025,6 +1025,7 @@ elif st.session_state.rol == "prov":
             supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rf)}", "PATCH", {"estado": "SUSPENDIDO"})
             st.session_state.msg_prov = f"⛔ El condominio {nm} ({rf}) fue SUSPENDIDO."
             st.rerun()
+
 
 
 
