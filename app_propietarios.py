@@ -950,6 +950,7 @@ elif st.session_state.rol == "admin":
                         "Responde en español con tono profesional, ejecutivo y listo para usar."
                     )
                     st.session_state["ia_resp_adm"] = consultar_agente_ia(q_final_a, ctx_a)
+        if st.session_state.get("msg_ia_enviado"): st.success(st.session_state.pop("msg_ia_enviado"))
         if st.session_state.get("ia_resp_adm"):
             resp_ia_txt = st.session_state["ia_resp_adm"]
             st.markdown(f"<div style='background:#ffffff;color:#0f172a;padding:18px;border-radius:12px;border:1px solid #cbd5e1;border-left:5px solid #16a34a;font-size:14px;line-height:1.5;'>{resp_ia_txt}</div>", unsafe_allow_html=True)
@@ -972,10 +973,9 @@ elif st.session_state.rol == "admin":
                             requests.post(f"https://ntfy.sh{canal_ntfy}", data=resp_ia_txt[:400].encode("utf-8"), headers={"Title": f"AVISO {adm.get('nombre')}: {tit_ia}".encode("latin-1","replace"), "Priority": "high", "Tags": "loudspeaker"}, timeout=5)
                         except Exception:
                             pass
-                        st.toast("✅ Informe publicado a todos los propietarios + Push enviado.")
-                    else:
-                        st.toast(f"✅ Comunicado privado enviado al inmueble {dest_sel}.")
-                    st.success(f"Enviado correctamente a: **{dest_sel}**")
+                    st.session_state["ia_resp_adm"] = None
+                    st.session_state["msg_ia_enviado"] = f"✅ Enviado correctamente a: {dest_sel} (Cartelera + Notificación Push)."
+                    st.rerun()
 
     with a7:
         t_bal = obtener_t_ia_live(950.65)
