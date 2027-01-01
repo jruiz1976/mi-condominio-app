@@ -648,8 +648,24 @@ elif st.session_state.rol == "prop":
             st.write(f"**{g.get('fecha')}** | **{g.get('categoria')}**: {g.get('descripcion')} — **{g.get('monto')}**")
     with t4:
         canal_p = "mcd_" + hashlib.sha256(str(d.get("rif")).encode()).hexdigest()[:12]; st.markdown(f'<div style="background:#f1f5f9;border:1px solid #cbd5e1;border-left:5px solid #1d4ed8;padding:14px 16px;border-radius:12px;margin-bottom:12px;"><div style="font-weight:700;color:#0f172a;font-size:15px;margin-bottom:4px;">Notificaciones Push Directas a tu Teléfono</div><div style="color:#334155;font-size:13px;margin-bottom:10px;">1. Instala la app gratuita <b>ntfy</b> en tu celular (Play Store / App Store).<br>2. Toca el botón azul aquí abajo para afiliarte automáticamente sin escribir códigos:</div><a href="ntfy://ntfy.sh/{canal_p}" target="_blank" style="display:inline-block;background:#1d4ed8;color:#ffffff;font-weight:700;padding:10px 18px;border-radius:8px;text-decoration:none;font-size:14px;">Activar Notificaciones Push Ahora</a><div style="color:#64748b;font-size:12px;margin-top:8px;">Código manual (si lo prefieres): <code>{canal_p}</code></div></div>', unsafe_allow_html=True)
-        for a in avisos_pub:
-            st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
+        leido_ref = int(d.get("ultimo_aviso_leido") or 0)
+        avisos_vis = [a for a in avisos_pub if int(a.get("id") or 0) > leido_ref]
+        c_av1, c_av2 = st.columns([3, 2])
+        c_av1.caption(f"Tienes **{len(avisos_vis)}** comunicado(s) nuevo(s) en tu bandeja.")
+        if avisos_vis and c_av2.button("🧹 Limpiar toda mi bandeja", use_container_width=True, key="btn_limpiar_bandeja_prop"):
+            max_id_av = max(int(x.get("id") or 0) for x in avisos_vis)
+            supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_p)}", "PATCH", {"ultimo_aviso_leido": max_id_av})
+            st.rerun()
+        if not avisos_vis:
+            st.success("✅ Tu bandeja de avisos está al día y limpia.")
+        for a in avisos_vis:
+            tit_clean = str(a.get("titulo") or "").replace(f"[PRIV_{d.get('codigo','')}] ", "🔒 [PRIVADO] ")
+            with st.expander(f"🆕 {tit_clean} ({a.get('fecha')})", expanded=True):
+                st.write(a.get("mensaje"))
+                if st.button("🗑️ Marcar leído y quitar de mi bandeja", key=f"hide_av_p_{a['id']}"):
+                    aid_int = int(a.get("id") or 0)
+                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_p)}", "PATCH", {"ultimo_aviso_leido": max(aid_int, leido_ref)})
+                    st.rerun()
     with t6:
         st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px;"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6"/><circle cx="12" cy="2" r="1"/><circle cx="9" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><circle cx="15" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><path d="M9 17.5h6"/></svg><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Asistente Virtual del Condominio</div></div>', unsafe_allow_html=True)
         st.caption("Pregúntame sobre tu saldo en Bs. o $, los gastos del condominio, avisos recientes o cómo descargar tu solvencia.")
