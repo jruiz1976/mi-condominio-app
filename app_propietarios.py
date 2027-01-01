@@ -557,7 +557,7 @@ elif st.session_state.get("forzar_cambio"):
                 else:
                     h_p = cifrar_clave(c_nva)
                     h_r = cifrar_clave(r_sec.lower())
-                    supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(d['rif'])}&codigo=eq.{urllib.parse.quote(d['codigo'])}", "PATCH", {"pin": h_p, "preg_sec": p_sec, "resp_sec": h_r})
+                supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(d['rif'])}&codigo=eq.{urllib.parse.quote(d['codigo'])}", "PATCH", {"pin": h_p, "preg_sec": p_sec, "resp_sec": h_r})
                     st.session_state.inm["pin"] = h_p
                     st.session_state.inm["preg_sec"] = p_sec
                     st.session_state["forzar_cambio"] = False
@@ -695,7 +695,7 @@ elif st.session_state.rol == "prop":
                     st.error("❌ La confirmación no coincide.")
                 else:
                     h_pin = cifrar_clave(np)
-                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"pin": h_pin})
+                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"pin": h_pin})
                     st.session_state.inm["pin"] = h_pin
                     st.success("🔒 Clave actualizada y cifrada de forma cifrada (SHA-256).")
 elif st.session_state.rol == "admin":
@@ -727,7 +727,7 @@ elif st.session_state.rol == "admin":
                 inm_ap = supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}")
                 if inm_ap:
                     nueva_deuda = max(0.0, round(float(inm_ap[0].get("deuda_usd") or 0) - abono_usd, 2))
-                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}", "PATCH", {"deuda_usd": nueva_deuda, "deuda_bs": round(nueva_deuda * t_bcv_ap, 2), "t_ia": t_bcv_ap})
+                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_pg)}", "PATCH", {"deuda_usd": nueva_deuda, "deuda_bs": round(nueva_deuda * t_bcv_ap, 2), "t_ia": t_bcv_ap})
                 rec_nro = f"WEB-{idx+1}-{ref_pg[-4:]}"
                 mto_txt = f"$ {abono_usd:,.2f}" if abono_usd == mto_pg else f"Bs. {mto_pg:,.2f} ($ {abono_usd:,.2f})"
                 try: supa("pagos_nube", "POST", [{"rif": rif_a, "codigo": cod_pg, "recibo": rec_nro, "fecha": fch_pg, "referencia": ref_pg, "monto": abono_usd}])
@@ -780,19 +780,19 @@ elif st.session_state.rol == "admin":
                     }
                     if not it_ed:
                         payload["pin"] = "Temp2026*"
-                        ex_inm = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}")
-                if ex_inm:
-                    supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}", "PATCH", payload)
-                else:
-                    supa("inmuebles_nube", "POST", [payload])
-                        st.success(f"✅ Inmueble {cod_final} creado (Clave temporal: Temp2026*).")
+            ex_inm = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}")
+            if ex_inm:
+                supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}", "PATCH", payload)
+            else:
+                supa("inmuebles_nube", "POST", [payload])
+            st.success(f"✅ Inmueble {cod_final} creado (Clave temporal: Temp2026*).")
                     else:
                         if reiniciar_clv:
                             payload["pin"] = "Temp2026*"
                             payload["preg_sec"] = None
                             payload["resp_sec"] = None
-                        supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_final)}", "PATCH", payload)
-                        st.success(f"✅ Inmueble {cod_final} actualizado correctamente.")
+                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_final)}", "PATCH", payload)
+            st.success(f"✅ Inmueble {cod_final} actualizado correctamente.")
                     st.rerun()
                 else:
                     st.error("Completa el código de inmueble y el nombre del propietario.")
@@ -808,7 +808,7 @@ elif st.session_state.rol == "admin":
                 opc_m = {f"{x.get('codigo')} - {x.get('propietario')}": x.get("codigo") for x in inms_lst}
                 sel_m = opc_m[st.selectbox("Selecciona el inmueble a resetear", list(opc_m.keys()), key="sel_rst_man")]
                 if st.button("Asignar Clave Temporal (Temp2026*)", key="btn_rst_man", use_container_width=True):
-                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(sel_m)}", "PATCH", {"pin": "Temp2026*", "preg_sec": None, "resp_sec": None})
+                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(sel_m)}", "PATCH", {"pin": "Temp2026*", "preg_sec": None, "resp_sec": None})
                     st.success(f"✅ Clave temporal `Temp2026*` asignada a **{sel_m}**. Al entrar deberá crear clave y pregunta secreta nuevas.")
     with a3:
         t_gasto = obtener_t_ia_live(950.65)
@@ -846,7 +846,7 @@ elif st.session_state.rol == "admin":
                             cuota_u = round(usd_g / len(inms_p), 2)
                             for it in inms_p:
                                 nd = round(float(it.get("deuda_usd") or 0) + cuota_u, 2)
-                                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(it['codigo'])}", "PATCH", {"deuda_usd": nd, "deuda_bs": round(nd * t_gasto, 2), "t_ia": t_gasto})
+                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(it['codigo'])}", "PATCH", {"deuda_usd": nd, "deuda_bs": round(nd * t_gasto, 2), "t_ia": t_gasto})
                     st.session_state["ult_gasto_pdf"] = (adm.get("nombre"), rif_a, fch_g, ct, ds, rf_g, mto_fmt, prorratear, bn_g)
                     st.session_state["msg_gasto_ok"] = f"Gasto registrado exitosamente ({mto_fmt})."
                     st.session_state["fg_v"] = fg_v + 1
@@ -925,7 +925,7 @@ elif st.session_state.rol == "admin":
                 supa(f"inmuebles_nube?rif=eq.{rif_q}", "PATCH", {"condominio": nom_n, "banco_pm": bco_n, "tel_pm": tel_n, "t_ia": tasa_n})
                 for item in supa(f"inmuebles_nube?rif=eq.{rif_q}"):
                     n_bs = round(float(item.get("deuda_usd", 0)) * tasa_n, 2)
-                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
+                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
                 st.success("✅ Datos institucionales y saldos en Bs. actualizados en todo el condominio.")
     with a8:
         st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px;"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6"/><circle cx="12" cy="2" r="1"/><circle cx="9" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><circle cx="15" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><path d="M9 17.5h6"/></svg><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Copiloto Administrativo y Auditor IA</div></div>', unsafe_allow_html=True)
@@ -1183,6 +1183,7 @@ with st.expander("Términos de Uso, Política de Privacidad y Declaración de IA
 **2. Declaración Transparente de Inteligencia Artificial:** Esta plataforma integra un módulo de asistencia virtual basado en modelos de Inteligencia Artificial generativa. Sus respuestas tienen carácter estrictamente informativo y de apoyo operativo; no sustituyen una auditoría contable certificada ni asesoramiento jurídico formal.  
 **3. Licencia y Resolución de Controversias:** El licenciamiento se rige bajo modalidad de pago único por comunidad activa. Cualquier discrepancia técnica o administrativa será resuelta de forma amistosa entre las partes o mediante arbitraje comercial conforme a las leyes de la República Bolivariana de Venezuela.
     """)
+
 
 
 
