@@ -557,7 +557,7 @@ elif st.session_state.get("forzar_cambio"):
                 else:
                     h_p = cifrar_clave(c_nva)
                     h_r = cifrar_clave(r_sec.lower())
-                supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(d['rif'])}&codigo=eq.{urllib.parse.quote(d['codigo'])}", "PATCH", {"pin": h_p, "preg_sec": p_sec, "resp_sec": h_r})
+                    supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(d['rif'])}&codigo=eq.{urllib.parse.quote(d['codigo'])}", "PATCH", {"pin": h_p, "preg_sec": p_sec, "resp_sec": h_r})
                     st.session_state.inm["pin"] = h_p
                     st.session_state.inm["preg_sec"] = p_sec
                     st.session_state["forzar_cambio"] = False
