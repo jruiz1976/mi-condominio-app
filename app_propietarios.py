@@ -587,7 +587,7 @@ elif st.session_state.rol == "prop":
         st.session_state.rol = None
         st.rerun()
     st.subheader(f"🏠 {d.get('condominio')} - Inmueble {d.get('codigo')}")
-    avisos_pub = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]
+    avisos_pub = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=25") if not str(x.get("titulo","")).startswith("[RESET_") and (not str(x.get("titulo","")).startswith("[PRIV_") or str(x.get("titulo","")).startswith(f"[PRIV_{d.get('codigo','')}]"))]
     if avisos_pub:
         ult = avisos_pub[0]
         leido_db = int(d.get("ultimo_aviso_leido") or 0)
@@ -648,7 +648,7 @@ elif st.session_state.rol == "prop":
             st.write(f"**{g.get('fecha')}** | **{g.get('categoria')}**: {g.get('descripcion')} — **{g.get('monto')}**")
     with t4:
         canal_p = "mcd_" + hashlib.sha256(str(d.get("rif")).encode()).hexdigest()[:12]; st.markdown(f'<div style="background:#f1f5f9;border:1px solid #cbd5e1;border-left:5px solid #1d4ed8;padding:14px 16px;border-radius:12px;margin-bottom:12px;"><div style="font-weight:700;color:#0f172a;font-size:15px;margin-bottom:4px;">Notificaciones Push Directas a tu Teléfono</div><div style="color:#334155;font-size:13px;margin-bottom:10px;">1. Instala la app gratuita <b>ntfy</b> en tu celular (Play Store / App Store).<br>2. Toca el botón azul aquí abajo para afiliarte automáticamente sin escribir códigos:</div><a href="ntfy://ntfy.sh/{canal_p}" target="_blank" style="display:inline-block;background:#1d4ed8;color:#ffffff;font-weight:700;padding:10px 18px;border-radius:8px;text-decoration:none;font-size:14px;">Activar Notificaciones Push Ahora</a><div style="color:#64748b;font-size:12px;margin-top:8px;">Código manual (si lo prefieres): <code>{canal_p}</code></div></div>', unsafe_allow_html=True)
-        for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
+        for a in avisos_pub:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t6:
         st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px;"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6"/><circle cx="12" cy="2" r="1"/><circle cx="9" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><circle cx="15" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><path d="M9 17.5h6"/></svg><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Asistente Virtual del Condominio</div></div>', unsafe_allow_html=True)
@@ -949,7 +949,33 @@ elif st.session_state.rol == "admin":
                         f"Últimos movimientos: {movs_ia[:10]}. "
                         "Responde en español con tono profesional, ejecutivo y listo para usar."
                     )
-                    st.success(consultar_agente_ia(q_final_a, ctx_a))
+                    st.session_state["ia_resp_adm"] = consultar_agente_ia(q_final_a, ctx_a)
+        if st.session_state.get("ia_resp_adm"):
+            resp_ia_txt = st.session_state["ia_resp_adm"]
+            st.markdown(f"<div style='background:#ffffff;color:#0f172a;padding:18px;border-radius:12px;border:1px solid #cbd5e1;border-left:5px solid #16a34a;font-size:14px;line-height:1.5;'>{resp_ia_txt}</div>", unsafe_allow_html=True)
+            with st.container(border=True):
+                st.caption("📤 **Compartir este informe o comunicado directamente con los vecinos:**")
+                inms_ia = supa(f"inmuebles_nube?rif=eq.{rif_q}&order=codigo.asc")
+                dest_opc = {"📢 Todos los propietarios (Cartelera + Push)": "TODOS"}
+                for ix in inms_ia:
+                    dest_opc[f"🏠 Solo Inmueble {ix.get('codigo')} — {ix.get('propietario')}"] = str(ix.get("codigo")).strip()
+                c_d1, c_d2 = st.columns([2, 2])
+                dest_sel = dest_opc[c_d1.selectbox("Destinatario", list(dest_opc.keys()), key="ia_dest_sel")]
+                tit_ia = c_d2.text_input("Título del comunicado", value=f"Informe Ejecutivo IA ({datetime.now().strftime('%d/%m/%Y')})", key="ia_tit_pub").strip()
+                if st.button("🚀 Enviar Ahora", type="primary", use_container_width=True, key="btn_pub_ia"):
+                    fch_ia = datetime.now().strftime("%d/%m/%Y")
+                    tit_final = tit_ia if dest_sel == "TODOS" else f"[PRIV_{dest_sel}] {tit_ia}"
+                    supa("avisos_nube", "POST", {"rif": rif_a, "fecha": fch_ia, "titulo": tit_final, "mensaje": resp_ia_txt, "urgente": 1})
+                    if dest_sel == "TODOS":
+                        canal_ntfy = "mcd_" + hashlib.sha256(str(rif_a).encode()).hexdigest()[:12]
+                        try:
+                            requests.post(f"https://ntfy.sh{canal_ntfy}", data=resp_ia_txt[:400].encode("utf-8"), headers={"Title": f"AVISO {adm.get('nombre')}: {tit_ia}".encode("latin-1","replace"), "Priority": "high", "Tags": "loudspeaker"}, timeout=5)
+                        except Exception:
+                            pass
+                        st.toast("✅ Informe publicado a todos los propietarios + Push enviado.")
+                    else:
+                        st.toast(f"✅ Comunicado privado enviado al inmueble {dest_sel}.")
+                    st.success(f"Enviado correctamente a: **{dest_sel}**")
 
     with a7:
         t_bal = obtener_t_ia_live(950.65)
