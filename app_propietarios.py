@@ -1,4 +1,4 @@
-﻿import streamlit as st
+import streamlit as st
 import json, urllib.request, urllib.parse
 from datetime import datetime, timedelta
 from fpdf import FPDF
@@ -447,11 +447,11 @@ if st.session_state.rol is None and st.query_params.get("bio_rif") and st.query_
     b_sig = str(st.query_params.get("bio_sig") or "")
     st.query_params.clear()
     res_b = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(b_rif)}&codigo=eq.{urllib.parse.quote(b_cod)}")
-    if res_b and b_sig and hmac.compare_digest(b_sig, firmar_bio(b_rif, b_cod, res_b[0].get("clave", ""))):
+    if res_b and b_sig and hmac.compare_digest(b_sig, firmar_bio(b_rif, b_cod, res_b[0].get("pin", ""))):
         lic_b = supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(b_rif)}")
         res_b[0]["firma_junta"] = lic_b[0].get("firma_junta") if lic_b else ""
         st.session_state.inm = res_b[0]
-        st.session_state.rol = "prop"
+        limpiar_fallos_login(); st.session_state.rol = "prop"
         st.rerun()
 
 if st.session_state.rol is None:
@@ -485,10 +485,10 @@ if st.session_state.rol is None:
             res = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(rif)}&codigo=eq.{urllib.parse.quote(cod)}"); lic_f = supa(f"licencias_condominios?rif=eq.{urllib.parse.quote(rif)}")
             if res: res[0]["firma_junta"] = lic_f[0].get("firma_junta") if lic_f else ""
             if not res: st.error("Inmueble no encontrado.")
-            elif pin != "__BIO_OK__" and not verificar_clave(pin, res[0].get("pin") or "1234"): st.error("PIN incorrecto.")
+            elif pin != "__BIO_OK__" and not verificar_clave(pin, res[0].get("pin") or "1234"): registrar_fallo_login(); st.error("PIN incorrecto.")
             else:
                 st.session_state.inm = res[0]; st.session_state["forzar_cambio"] = (not str(res[0].get("pin") or "1234").startswith("sha256$")) or (not res[0].get("preg_sec"))
-                st.session_state.rol = "prop"
+                limpiar_fallos_login(); st.session_state.rol = "prop"
                 st.rerun()
     elif rol == "🏢 Junta / Administración":
         opc = {f"{c['nombre']} ({c['rif']})": c for c in condos}
@@ -506,17 +506,17 @@ if st.session_state.rol is None:
         if st.button("ENTRAR COMO ADMINISTRACIÓN", type="primary", use_container_width=True):
             if sel and verificar_clave(clv, sel.get("clave_admin") or "admin1234"):
                 st.session_state.adm = sel; st.session_state["forzar_cambio"] = (not str(sel.get("clave_admin") or "admin1234").startswith("sha256$")) or (not sel.get("preg_sec"))
-                st.session_state.rol = "admin"
+                limpiar_fallos_login(); st.session_state.rol = "admin"
                 st.rerun()
-            else: st.error("Clave incorrecta.")
+            else: registrar_fallo_login(); st.error("Clave incorrecta.")
     else:
         clv_p = st.text_input("Clave Maestra Proveedor SaaS", type="password").strip()
         if st.button("ENTRAR AL PANEL MAESTRO", type="primary", use_container_width=True):
             cfg_s = supa("licencias_condominios?rif=eq.CONFIG_SAAS"); real_p = str(cfg_s[0].get("clave_admin")) if cfg_s else CLAVE_PROVEEDOR
             if verificar_clave(clv_p, real_p):
-                st.session_state.rol = "prov"
+                limpiar_fallos_login(); st.session_state.rol = "prov"
                 st.rerun()
-            else: st.error("Clave maestra incorrecta.")
+            else: registrar_fallo_login(); st.error("Clave maestra incorrecta.")
 elif st.session_state.get("forzar_cambio"):
     st.warning("Configuracion de Seguridad Obligatoria: Establece tu clave definitiva y tu Pregunta Secreta antes de continuar.")
     st.info("Requisitos de clave: Minimo 8 caracteres, al menos 1 MAYUSCULA, 1 minuscula, 1 numero y 1 caracter especial (@ # $ % & * !).")
@@ -678,7 +678,7 @@ elif st.session_state.rol == "prop":
                     st.info(consultar_agente_ia(q_final_p, ctx_p))
 
     with t5:
-        boton_huella_registro(d['rif'], d['codigo'], firmar_bio(d['rif'], d['codigo'], d.get('clave','')))
+        boton_huella_registro(d['rif'], d['codigo'], firmar_bio(d['rif'], d['codigo'], d.get('pin','')))
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
         with st.form("f_pn", clear_on_submit=True):
             pa = st.text_input("Clave / PIN Actual", type="password").strip()
@@ -925,7 +925,7 @@ elif st.session_state.rol == "admin":
                 supa(f"inmuebles_nube?rif=eq.{rif_q}", "PATCH", {"condominio": nom_n, "banco_pm": bco_n, "tel_pm": tel_n, "t_ia": tasa_n})
                 for item in supa(f"inmuebles_nube?rif=eq.{rif_q}"):
                     n_bs = round(float(item.get("deuda_usd", 0)) * tasa_n, 2)
-                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
+                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
                 st.success("✅ Datos institucionales y saldos en Bs. actualizados en todo el condominio.")
     with a8:
         st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px;"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6"/><circle cx="12" cy="2" r="1"/><circle cx="9" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><circle cx="15" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><path d="M9 17.5h6"/></svg><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Copiloto Administrativo y Auditor IA</div></div>', unsafe_allow_html=True)
