@@ -780,19 +780,19 @@ elif st.session_state.rol == "admin":
                     }
                     if not it_ed:
                         payload["pin"] = "Temp2026*"
-                ex_inm = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}")
-                if ex_inm:
-                    supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}", "PATCH", payload)
-                else:
-                    supa("inmuebles_nube", "POST", [payload])
-                st.success(f"✅ Inmueble {cod_final} creado (Clave temporal: Temp2026*).")
+                        ex_inm = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}")
+                        if ex_inm:
+                            supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}", "PATCH", payload)
+                        else:
+                            supa("inmuebles_nube", "POST", [payload])
+                            st.success(f"✅ Inmueble {cod_final} creado (Clave temporal: Temp2026*).")
                     else:
                         if reiniciar_clv:
                             payload["pin"] = "Temp2026*"
                             payload["preg_sec"] = None
                             payload["resp_sec"] = None
-                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_final)}", "PATCH", payload)
-            st.success(f"✅ Inmueble {cod_final} actualizado correctamente.")
+                        supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(cod_final)}", "PATCH", payload)
+                        st.success(f"✅ Inmueble {cod_final} actualizado correctamente.")
                     st.rerun()
                 else:
                     st.error("Completa el código de inmueble y el nombre del propietario.")
@@ -808,7 +808,7 @@ elif st.session_state.rol == "admin":
                 opc_m = {f"{x.get('codigo')} - {x.get('propietario')}": x.get("codigo") for x in inms_lst}
                 sel_m = opc_m[st.selectbox("Selecciona el inmueble a resetear", list(opc_m.keys()), key="sel_rst_man")]
                 if st.button("Asignar Clave Temporal (Temp2026*)", key="btn_rst_man", use_container_width=True):
-                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(sel_m)}", "PATCH", {"pin": "Temp2026*", "preg_sec": None, "resp_sec": None})
+                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(sel_m)}", "PATCH", {"pin": "Temp2026*", "preg_sec": None, "resp_sec": None})
                     st.success(f"✅ Clave temporal `Temp2026*` asignada a **{sel_m}**. Al entrar deberá crear clave y pregunta secreta nuevas.")
     with a3:
         t_gasto = obtener_t_ia_live(950.65)
@@ -846,7 +846,7 @@ elif st.session_state.rol == "admin":
                             cuota_u = round(usd_g / len(inms_p), 2)
                             for it in inms_p:
                                 nd = round(float(it.get("deuda_usd") or 0) + cuota_u, 2)
-                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(it['codigo'])}", "PATCH", {"deuda_usd": nd, "deuda_bs": round(nd * t_gasto, 2), "t_ia": t_gasto})
+                                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(it['codigo'])}", "PATCH", {"deuda_usd": nd, "deuda_bs": round(nd * t_gasto, 2), "t_ia": t_gasto})
                     st.session_state["ult_gasto_pdf"] = (adm.get("nombre"), rif_a, fch_g, ct, ds, rf_g, mto_fmt, prorratear, bn_g)
                     st.session_state["msg_gasto_ok"] = f"Gasto registrado exitosamente ({mto_fmt})."
                     st.session_state["fg_v"] = fg_v + 1
