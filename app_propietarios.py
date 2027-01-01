@@ -42,6 +42,10 @@ def limpiar_fallos_login():
     st.session_state["bloqueo_hasta"] = 0
 
 def consultar_agente_ia(prompt_usuario, contexto_sistema):
+    usos = int(st.session_state.get("ia_usos_sesion", 0))
+    if usos >= 15:
+        return "Has alcanzado el límite de 15 consultas de asistencia en esta sesión. Cierra sesión y vuelve a ingresar si requieres continuar."
+    st.session_state["ia_usos_sesion"] = usos + 1
     api_k = str(st.secrets.get("GEMINI_API_KEY") or "").strip()
     if not api_k:
         return "⚠️ Falta configurar GEMINI_API_KEY en los Secrets de Streamlit Cloud."
@@ -76,6 +80,17 @@ def verificar_clave(ingresada, guardada):
         return hmac.compare_digest(cifrar_clave(ing), grd)
     return hmac.compare_digest(ing, grd)
 
+st.markdown("""
+<style>
+@import url('https://googleapis.com');
+html, body, [class*="css"], .stMarkdown, .stButton button, .stTextInput input, .stSelectbox div {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+[data-testid="stMetricValue"], .stDataFrame {
+    font-variant-numeric: tabular-nums !important;
+}
+</style>
+""", unsafe_allow_html=True)
 st.set_page_config(page_title="Mi Condominio Digital", page_icon="🏙️", layout="centered")
 SUPABASE_URL = "https://" + "atlyxdywhmrvlaihjyfj" + ".supabase.co"
 SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
@@ -586,7 +601,7 @@ elif st.session_state.rol == "prop":
                 supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"ultimo_aviso_leido": int(ult.get("id"))})
                 st.session_state.inm["ultimo_aviso_leido"] = int(ult.get("id"))
                 st.rerun()
-    monitor_tiempo_real_prop(rif_q, cod_q, float(d.get("deuda_usd") or 0)); lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t6, t1, t2, t3, t4, t5 = st.tabs(["🤖 Asistente IA", "💰 Saldo", "🧾 Pagos", "📊 Gastos", lbl_av, "🔐 PIN"])
+    monitor_tiempo_real_prop(rif_q, cod_q, float(d.get("deuda_usd") or 0)); lbl_av = f"📢 Avisos ({len(avisos_pub)})" if avisos_pub else "📢 Avisos"; t6, t1, t2, t3, t4, t5 = st.tabs(["Asistente IA", "Estado de Cuenta", "Reportar Pago", "Gastos", "Avisos", "Seguridad PIN"])
     with t1:
         t_live = obtener_t_ia_live(d.get("t_ia", 930.0)); d_usd_v = float(d.get("deuda_usd", 0)); d_bs_v = round(d_usd_v * t_live, 2); st.metric("Deuda Actual ($)", f"$ {d_usd_v:,.2f}", f"Bs. {d_bs_v:,.2f} (Tasa BCV: Bs. {t_live:,.2f})")
         if float(d.get("deuda_usd", 0)) <= 0.01:
@@ -636,18 +651,18 @@ elif st.session_state.rol == "prop":
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t6:
-        st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><div style="font-size:68px;line-height:1.1;margin-bottom:4px;">&#129302;</div><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Asistente Virtual del Condominio</div></div>', unsafe_allow_html=True)
+        st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px;"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6"/><circle cx="12" cy="2" r="1"/><circle cx="9" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><circle cx="15" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><path d="M9 17.5h6"/></svg><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Asistente Virtual del Condominio</div></div>', unsafe_allow_html=True)
         st.caption("Pregúntame sobre tu saldo en Bs. o $, los gastos del condominio, avisos recientes o cómo descargar tu solvencia.")
         cb1, cb2, cb3 = st.columns(3)
         q_rap = ""
-        if cb1.button("💰 Mi saldo y tasa BCV", use_container_width=True):
+        if cb1.button("Mi saldo y tasa BCV", use_container_width=True):
             q_rap = "Dame un resumen ejecutivo de mi saldo actual en dólares y bolívares a tasa BCV hoy, y dime si estoy solvente."
-        if cb2.button("💸 ¿En qué se gastó?", use_container_width=True):
+        if cb2.button("Resumen de gastos", use_container_width=True):
             q_rap = "Explícame de forma clara cuáles han sido los últimos gastos del condominio."
-        if cb3.button("📄 ¿Cómo bajo solvencia?", use_container_width=True):
+        if cb3.button("Descargar solvencia", use_container_width=True):
             q_rap = "Explícame brevemente cómo reporto un pago y descargo mi Constancia de Solvencia en PDF aquí mismo."
         q_p = st.text_input("Escribe tu pregunta aquí:", value=q_rap, placeholder="Ej: ¿En qué se gastó el dinero este mes?", key="ia_q_prop")
-        if st.button("✨ Preguntar al Asistente IA", type="primary", use_container_width=True, key="btn_ia_prop") or bool(q_rap):
+        if st.button("Consultar al Asistente", type="primary", use_container_width=True, key="btn_ia_prop") or bool(q_rap):
             q_final_p = q_rap if q_rap else q_p
             if q_final_p.strip():
                 with st.spinner("Analizando datos de tu inmueble..."):
@@ -691,7 +706,7 @@ elif st.session_state.rol == "admin":
         st.session_state.rol = None
         st.rerun()
     st.subheader(f"🏢 Junta: {adm.get('nombre')} ({rif_a})")
-    a8, a1, a2, a3, a4, a5, a6, a7 = st.tabs(["🤖 Asistente IA", "✅ Pagos Web", "🏘️ Inmuebles", "💸 Gastos", "📢 Avisos", "🔐 Clave", "⚙️ Datos", "📊 Balance"])
+    a8, a1, a2, a3, a4, a5, a6, a7 = st.tabs(["Asistente IA", "Pagos Web", "Inmuebles", "Gastos", "Avisos", "Seguridad", "Cuentas", "Balance"])
     with a1:
         todos_pg = supa("pagos_reportados_nube")
         pends = [x for x in todos_pg if str(x.get("rif") or x.get("rif_condominio") or "").strip().upper() == str(rif_a).strip().upper() and str(x.get("estado") or x.get("estatus") or "PENDIENTE").strip().upper() not in ("APROBADO", "RECHAZADO")]
@@ -909,16 +924,16 @@ elif st.session_state.rol == "admin":
                     supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{urllib.parse.quote(item['codigo'])}", "PATCH", {"deuda_bs": n_bs})
                 st.success("✅ Datos institucionales y saldos en Bs. actualizados en todo el condominio.")
     with a8:
-        st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><div style="font-size:68px;line-height:1.1;margin-bottom:4px;">&#129302;</div><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Copiloto Administrativo y Auditor IA</div></div>', unsafe_allow_html=True)
+        st.markdown('<div style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 100%);padding:18px 16px;border-radius:18px;text-align:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(29,78,216,0.28);border:2px solid #60a5fa;"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:6px;"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6"/><circle cx="12" cy="2" r="1"/><circle cx="9" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><circle cx="15" cy="14" r="1.2" fill="#38bdf8" stroke="none"/><path d="M9 17.5h6"/></svg><div style="color:#facc15;font-weight:800;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">Inteligencia Artificial Activa 24/7</div><div style="color:#ffffff;font-weight:800;font-size:20px;margin-top:2px;">Copiloto Administrativo y Auditor IA</div></div>', unsafe_allow_html=True)
         st.caption("Redacta comunicados oficiales, analiza la morosidad o resume las finanzas con datos reales.")
         col_ia1, col_ia2 = st.columns(2)
         sugerencia_ia = ""
-        if col_ia1.button("📝 Redactar Comunicado de Cierre de Mes", use_container_width=True):
+        if col_ia1.button("Redactar comunicado de cierre", use_container_width=True):
             sugerencia_ia = "Redacta un comunicado oficial formal y cordial para publicar en la cartelera del condominio resumiendo los ingresos, egresos y saldo en caja de este período, e invitando a los propietarios con saldo pendiente a ponerse al día."
-        if col_ia2.button("📊 Analizar Morosidad y Flujo de Caja", use_container_width=True):
+        if col_ia2.button("Analizar morosidad y caja", use_container_width=True):
             sugerencia_ia = "Analiza la situación financiera actual del condominio (ingresos, egresos, caja y cuentas por cobrar) y dame 3 recomendaciones prácticas para mejorar la recaudación."
         q_a = st.text_area("Instrucción o consulta para el Agente IA:", value=sugerencia_ia, placeholder="Ej: Redacta una circular recordando el pago de la cuota especial...", key="ia_q_adm")
-        if st.button("🚀 Ejecutar Agente IA", type="primary", use_container_width=True, key="btn_ia_adm") or bool(sugerencia_ia):
+        if st.button("Ejecutar consulta IA", type="primary", use_container_width=True, key="btn_ia_adm") or bool(sugerencia_ia):
             q_final_a = sugerencia_ia if sugerencia_ia else q_a
             if q_final_a.strip():
                 with st.spinner("Procesando contabilidad en tiempo real..."):
@@ -1154,3 +1169,13 @@ elif st.session_state.rol == "prov":
 
 
 
+
+
+st.markdown("---")
+with st.expander("Términos de Uso, Política de Privacidad y Declaración de IA"):
+    st.markdown("""
+**Titular y Operador de la Plataforma:** Lcdo. Jesús Martín Ruiz González — Cumaná, Estado Sucre, Venezuela.  
+**1. Privacidad y Protección de Datos (Art. 60 CRBV):** Los datos personales, financieros y de inmuebles registrados en *Mi Condominio Digital* se procesan bajo cifrado TLS 1.3 y aislamiento por fila (RLS), utilizándose exclusivamente para la administración interna de cada comunidad. No se comercializan ni ceden a terceros.  
+**2. Declaración Transparente de Inteligencia Artificial:** Esta plataforma integra un módulo de asistencia virtual basado en modelos de Inteligencia Artificial generativa. Sus respuestas tienen carácter estrictamente informativo y de apoyo operativo; no sustituyen una auditoría contable certificada ni asesoramiento jurídico formal.  
+**3. Licencia y Resolución de Controversias:** El licenciamiento se rige bajo modalidad de pago único por comunidad activa. Cualquier discrepancia técnica o administrativa será resuelta de forma amistosa entre las partes o mediante arbitraje comercial conforme a las leyes de la República Bolivariana de Venezuela.
+    """)
