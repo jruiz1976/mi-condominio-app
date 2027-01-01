@@ -780,12 +780,12 @@ elif st.session_state.rol == "admin":
                     }
                     if not it_ed:
                         payload["pin"] = "Temp2026*"
-            ex_inm = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}")
-            if ex_inm:
-                supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}", "PATCH", payload)
-            else:
-                supa("inmuebles_nube", "POST", [payload])
-            st.success(f"✅ Inmueble {cod_final} creado (Clave temporal: Temp2026*).")
+                ex_inm = supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}")
+                if ex_inm:
+                    supa(f"inmuebles_nube?rif=eq.{urllib.parse.quote(str(payload.get('rif','')))}&codigo=eq.{urllib.parse.quote(str(payload.get('codigo','')))}", "PATCH", payload)
+                else:
+                    supa("inmuebles_nube", "POST", [payload])
+                st.success(f"✅ Inmueble {cod_final} creado (Clave temporal: Temp2026*).")
                     else:
                         if reiniciar_clv:
                             payload["pin"] = "Temp2026*"
