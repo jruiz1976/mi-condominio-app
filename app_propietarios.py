@@ -970,7 +970,7 @@ elif st.session_state.rol == "admin":
                     if dest_sel == "TODOS":
                         canal_ntfy = "mcd_" + hashlib.sha256(str(rif_a).encode()).hexdigest()[:12]
                         try:
-                            requests.post(f"https://ntfy.sh{canal_ntfy}", data=resp_ia_txt[:400].encode("utf-8"), headers={"Title": f"AVISO {adm.get('nombre')}: {tit_ia}".encode("latin-1","replace"), "Priority": "high", "Tags": "loudspeaker"}, timeout=5)
+                            requests.post(f"https://ntfy.sh/{canal_ntfy}", data=resp_ia_txt[:400].encode("utf-8"), headers={"Title": f"AVISO {adm.get('nombre')}: {tit_ia}".encode("latin-1","replace"), "Priority": "high", "Tags": "loudspeaker"}, timeout=5)
                         except Exception:
                             pass
                     st.session_state["ia_resp_adm"] = None
