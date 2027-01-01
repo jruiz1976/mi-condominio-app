@@ -900,9 +900,10 @@ elif st.session_state.rol == "admin":
                     requests.post(f"https://ntfy.sh/{canal_ntfy}", data=ms.encode("utf-8"), headers={"Title": f"AVISO {adm.get('nombre')}: {tt}".encode("latin-1","replace"), "Priority": "high", "Tags": "loudspeaker"}, timeout=5)
                 except Exception:
                     pass
-                st.success("✅ Aviso oficial publicado en el portal de todos los propietarios.")
+                st.session_state["msg_av_junta"] = "✅ Aviso oficial publicado y notificación Push enviada a todos los propietarios."
                 st.rerun()
         st.divider()
+        if st.session_state.get("msg_av_junta"): st.success(st.session_state.pop("msg_av_junta"))
         st.subheader("📋 Bitácora de Comunicados Enviados (Respaldo Oficial)")
         st.caption("Historial auditado de todas las circulares e informes publicados por la Junta:")
         hist_j = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=30") if not str(x.get("titulo","")).startswith("[RESET_")]
