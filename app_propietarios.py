@@ -885,6 +885,26 @@ elif st.session_state.rol == "admin":
                 except Exception:
                     pass
                 st.success("✅ Aviso oficial publicado en el portal de todos los propietarios.")
+                st.rerun()
+        st.divider()
+        st.subheader("📋 Bitácora de Comunicados Enviados (Respaldo Oficial)")
+        st.caption("Historial auditado de todas las circulares e informes publicados por la Junta:")
+        hist_j = [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=30") if not str(x.get("titulo","")).startswith("[RESET_")]
+        if not hist_j:
+            st.info("Aún no se han publicado comunicados oficiales.")
+        for h_av in hist_j:
+            t_raw = str(h_av.get("titulo") or "")
+            if t_raw.startswith("[PRIV_"):
+                dest_tag = "🏠 Privado: " + t_raw.split("]")[0].replace("[PRIV_", "")
+                t_show = t_raw.split("]", 1)[1].strip()
+            else:
+                dest_tag = "📢 Todos los propietarios"
+                t_show = t_raw
+            with st.expander(f"📅 {h_av.get('fecha')} | {dest_tag} — {t_show}"):
+                st.write(h_av.get("mensaje"))
+                if st.button("🗑️ Eliminar comunicado", key=f"del_av_{h_av['id']}"):
+                    supa(f"avisos_nube?id=eq.{h_av['id']}", "DELETE")
+                    st.rerun()
     with a5:
         st.info("🛡️ **Requisitos obligatorios:** Mínimo **8 caracteres**, al menos **1 MAYÚSCULA**, **1 minúscula**, **1 número** y **1 carácter especial** (`@ # $ % & * !`).")
         with st.form("f_clv_adm", clear_on_submit=True):
