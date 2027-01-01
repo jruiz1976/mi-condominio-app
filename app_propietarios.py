@@ -695,7 +695,7 @@ elif st.session_state.rol == "prop":
                     st.error("❌ La confirmación no coincide.")
                 else:
                     h_pin = cifrar_clave(np)
-                supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"pin": h_pin})
+                    supa(f"inmuebles_nube?rif=eq.{rif_q}&codigo=eq.{cod_q}", "PATCH", {"pin": h_pin})
                     st.session_state.inm["pin"] = h_pin
                     st.success("🔒 Clave actualizada y cifrada de forma cifrada (SHA-256).")
 elif st.session_state.rol == "admin":
