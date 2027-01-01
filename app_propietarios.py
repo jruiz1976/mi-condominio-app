@@ -244,7 +244,7 @@ def monitor_tiempo_real_prop(rif_q, cod_q, deuda_mostrada):
 
 def supa(ep, method="GET", data=None, prefer=None):
     url = f"{SUPABASE_URL}/rest/v1/{ep}"
-    h = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json"}
+    h = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}" if not str(SUPABASE_KEY).startswith("sb_secret_") else "", "Content-Type": "application/json"}
     if prefer: h["Prefer"] = prefer
     req = urllib.request.Request(url, data=json.dumps(data).encode("utf-8") if data is not None else None, headers=h, method=method)
     if not str(url).startswith('https://'): raise ValueError('URL insegura')
@@ -1179,4 +1179,5 @@ with st.expander("Términos de Uso, Política de Privacidad y Declaración de IA
 **2. Declaración Transparente de Inteligencia Artificial:** Esta plataforma integra un módulo de asistencia virtual basado en modelos de Inteligencia Artificial generativa. Sus respuestas tienen carácter estrictamente informativo y de apoyo operativo; no sustituyen una auditoría contable certificada ni asesoramiento jurídico formal.  
 **3. Licencia y Resolución de Controversias:** El licenciamiento se rige bajo modalidad de pago único por comunidad activa. Cualquier discrepancia técnica o administrativa será resuelta de forma amistosa entre las partes o mediante arbitraje comercial conforme a las leyes de la República Bolivariana de Venezuela.
     """)
+
 
