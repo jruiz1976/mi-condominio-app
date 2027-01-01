@@ -647,7 +647,7 @@ elif st.session_state.rol == "prop":
         for g in gsts_p:
             st.write(f"**{g.get('fecha')}** | **{g.get('categoria')}**: {g.get('descripcion')} — **{g.get('monto')}**")
     with t4:
-        canal_p = 'mcd_' + hashlib.sha256(str(d.get('rif')).encode()).hexdigest()[:12]; st.info(f'🔔 **Recibe avisos en tu teléfono con la app cerrada (sin grupos):** Suscríbete gratis en la app **ntfy** al canal privado {canal_p} -> [Abrir canal de notificaciones](https://ntfy.sh/{canal_p})')
+        canal_p = "mcd_" + hashlib.sha256(str(d.get("rif")).encode()).hexdigest()[:12]; st.markdown(f'<div style="background:#f1f5f9;border:1px solid #cbd5e1;border-left:5px solid #1d4ed8;padding:14px 16px;border-radius:12px;margin-bottom:12px;"><div style="font-weight:700;color:#0f172a;font-size:15px;margin-bottom:4px;">Notificaciones Push Directas a tu Teléfono</div><div style="color:#334155;font-size:13px;margin-bottom:10px;">1. Instala la app gratuita <b>ntfy</b> en tu celular (Play Store / App Store).<br>2. Toca el botón azul aquí abajo para afiliarte automáticamente sin escribir códigos:</div><a href="ntfy://ntfy.sh/{canal_p}" target="_blank" style="display:inline-block;background:#1d4ed8;color:#ffffff;font-weight:700;padding:10px 18px;border-radius:8px;text-decoration:none;font-size:14px;">Activar Notificaciones Push Ahora</a><div style="color:#64748b;font-size:12px;margin-top:8px;">Código manual (si lo prefieres): <code>{canal_p}</code></div></div>', unsafe_allow_html=True)
         for a in [x for x in supa(f"avisos_nube?rif=eq.{rif_q}&order=id.desc&limit=15") if not str(x.get("titulo","")).startswith("[RESET_")]:
             st.info(f"**{a.get('titulo')}** ({a.get('fecha')})\n\n{a.get('mensaje')}")
     with t6:
