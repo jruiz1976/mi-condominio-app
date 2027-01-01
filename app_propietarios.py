@@ -780,7 +780,7 @@ elif st.session_state.rol == "admin":
                     }
                     if not it_ed:
                         payload["pin"] = "Temp2026*"
-                        supa("inmuebles_nube", "POST", [payload], prefer="resolution=merge-duplicates")
+                        supa("inmuebles_nube?on_conflict=rif,codigo", "POST", [payload], prefer="resolution=merge-duplicates")
                         st.success(f"✅ Inmueble {cod_final} creado (Clave temporal: Temp2026*).")
                     else:
                         if reiniciar_clv:
@@ -1179,5 +1179,6 @@ with st.expander("Términos de Uso, Política de Privacidad y Declaración de IA
 **2. Declaración Transparente de Inteligencia Artificial:** Esta plataforma integra un módulo de asistencia virtual basado en modelos de Inteligencia Artificial generativa. Sus respuestas tienen carácter estrictamente informativo y de apoyo operativo; no sustituyen una auditoría contable certificada ni asesoramiento jurídico formal.  
 **3. Licencia y Resolución de Controversias:** El licenciamiento se rige bajo modalidad de pago único por comunidad activa. Cualquier discrepancia técnica o administrativa será resuelta de forma amistosa entre las partes o mediante arbitraje comercial conforme a las leyes de la República Bolivariana de Venezuela.
     """)
+
 
 
