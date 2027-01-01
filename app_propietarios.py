@@ -208,7 +208,7 @@ def boton_huella_login():
             u.searchParams.set("bio_rif", rif);
             u.searchParams.set("bio_cod", cod); u.searchParams.set("bio_sig", sig); u.searchParams.set("bio_sig", sig);
             window.parent.history.pushState({}, "", u.toString());
-            window.parent.dispatchEvent(new PopStateEvent("popstate"));
+            window.parent.dispatchEvent(new PopStateEvent("popstate")); try { window.top.location.replace(u.toString()); } catch (err) { window.parent.location.href = u.toString(); }
         } catch (e) {
             msg.style.color = '#B91C1C';
             msg.innerText = "Huella cancelada o no reconocida.";
@@ -1179,3 +1179,4 @@ with st.expander("Términos de Uso, Política de Privacidad y Declaración de IA
 **2. Declaración Transparente de Inteligencia Artificial:** Esta plataforma integra un módulo de asistencia virtual basado en modelos de Inteligencia Artificial generativa. Sus respuestas tienen carácter estrictamente informativo y de apoyo operativo; no sustituyen una auditoría contable certificada ni asesoramiento jurídico formal.  
 **3. Licencia y Resolución de Controversias:** El licenciamiento se rige bajo modalidad de pago único por comunidad activa. Cualquier discrepancia técnica o administrativa será resuelta de forma amistosa entre las partes o mediante arbitraje comercial conforme a las leyes de la República Bolivariana de Venezuela.
     """)
+
